@@ -2,26 +2,38 @@
 
 Vaani is a .NET MAUI Blazor Hybrid Android voice dialer. It is designed to recognize spoken requests in English (`en-IN`) and Hindi (`hi-IN`), search Android contacts and recent call history, and open the dialer or place a direct call when the user enables that option.
 
-## Application startup
+## Repository structure
 
-The Android application starts through this sequence:
+```text
+.
+├── .github/
+│   └── workflows/             # Build, GitHub Release, and Netlify pipelines
+├── docs/                      # Project and troubleshooting documentation
+├── src/
+│   └── Vaani/                 # MAUI Blazor Hybrid application
+│       ├── Components/        # Blazor routes, pages, and UI components
+│       ├── Models/            # Application models
+│       ├── Platforms/Android/ # Android-specific entry point and manifest
+│       ├── Resources/         # MAUI application resources and icons
+│       ├── Services/
+│       │   ├── Contracts/     # Service interfaces
+│       │   └── Implementations/
+│       ├── wwwroot/           # Local Blazor HTML and CSS assets
+│       ├── App.cs
+│       ├── MainPage.xaml
+│       ├── MauiProgram.cs
+│       └── Vaani.csproj
+└── tools/
+    └── android/               # Android diagnostic and icon helper scripts
+```
+
+## Application startup
 
 1. `App` creates `MainPage`.
 2. `MainPage.xaml` hosts the Blazor WebView.
 3. The WebView loads `wwwroot/index.html`.
 4. `Components/Routes.razor` routes the root URL to `Components/Pages/Home.razor`.
 5. `MauiProgram` registers the speech toolkit and application services through dependency injection.
-
-## Project structure
-
-- `App.cs`, `MainPage.xaml`, `MainPage.xaml.cs` — native MAUI startup and Blazor WebView host.
-- `Components/` — Blazor routes and UI components.
-- `Models/` — voice command and contact match models.
-- `Services/Contracts/` — service interfaces.
-- `Services/Implementations/` — Android and application service implementations.
-- `Platforms/Android/` — Android activity, manifest permissions, and foreground listening service.
-- `wwwroot/` — local HTML and CSS assets. The startup UI does not depend on a remote CSS CDN.
-- `.github/workflows/build-and-deploy.yml` — automated ARM64 Release APK build and optional Netlify deployment.
 
 ## Build the Android APK
 
@@ -36,11 +48,13 @@ From the repository root:
 
 ```bash
 dotnet workload install maui-android
-dotnet restore Vaani.csproj
-dotnet publish Vaani.csproj -f net10.0-android -c Release -r android-arm64 -p:AndroidPackageFormat=apk
+dotnet restore src/Vaani/Vaani.csproj
+dotnet publish src/Vaani/Vaani.csproj -f net10.0-android -c Release -r android-arm64 -p:AndroidPackageFormat=apk
 ```
 
-The CI workflow signs the APK using its cached CI keystore. Configure `NETLIFY_AUTH_TOKEN` and optionally `NETLIFY_SITE_ID` as GitHub Actions secrets to enable deployment to Netlify. The workflow also publishes a GitHub Release artifact.
+The GitHub Actions build workflow publishes an ARM64 APK as the `vaani-build-output` artifact. The release and Netlify workflows consume a selected successful build artifact and do not rebuild the application.
+
+Configure `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` as repository secrets before running the Netlify deployment workflow.
 
 ## Android permissions
 
@@ -48,15 +62,10 @@ Vaani requests runtime access to the microphone, contacts, and call history. Dir
 
 Grant only the permissions needed for the features you use. Android may restrict microphone foreground services when an app is not visible or when device-specific battery management is enabled.
 
-## Troubleshooting a black screen or startup failure
+## Troubleshooting
 
-1. Confirm the APK was built from the latest source commit.
-2. Uninstall the previous Vaani build before installing a test APK if package/signing state changed.
-3. Launch Vaani and wait for the Blazor WebView to initialize.
-4. If startup still fails, capture Android logs using the scripts in `tools/` and share the first `FATAL EXCEPTION` or relevant `AndroidRuntime` error.
+Android diagnostic scripts and instructions are in `tools/android/`. Additional project notes are in `docs/`.
 
-See [tools/README-logcat.md](tools/README-logcat.md) for log capture instructions.
+## Theme
 
-## Repository
-
-- GitHub: https://github.com/amit020892/Vaani
+The app retains its existing navy, green, and light-background visual theme.

@@ -88,7 +88,7 @@ jobs:
           test -n "$(sed -n '2p' keystore.meta)"
 
       - name: Restore NuGet packages
-        run: dotnet restore Vaani.csproj --runtime android-arm64
+        run: dotnet restore src/Vaani/Vaani.csproj --runtime android-arm64
 
       - name: Publish signed ARM64 APK
         shell: bash
@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           KEY_ALIAS="$(sed -n '1p' keystore.meta)"
           KEY_PASS="$(sed -n '2p' keystore.meta)"
-          dotnet publish Vaani.csproj \
+          dotnet publish src/Vaani/Vaani.csproj \
             --configuration Release \
             --framework net10.0-android \
             --runtime android-arm64 \
@@ -119,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p publish netlify-site
-          APK_PATH="$(find bin/Release -type f -name '*-Signed.apk' -print -quit)"
+          APK_PATH="$(find src/Vaani/bin/Release -type f -name '*-Signed.apk' -print -quit)"
           if [ -z "$APK_PATH" ]; then
-            APK_PATH="$(find bin/Release -type f -name '*.apk' -print -quit)"
+            APK_PATH="$(find src/Vaani/bin/Release -type f -name '*.apk' -print -quit)"
           fi
           test -n "$APK_PATH"
           cp "$APK_PATH" publish/vaani.apk
@@ -184,7 +184,7 @@ jobs:
         run: |
           {
             echo "## Vaani build completed"
-            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Commit: `\${GITHUB_SHA}`"
             echo "- Android target: ARM64"
             echo "- APK size: $(du -h publish/vaani.apk | cut -f1)"
             echo "- SHA-256: $(awk '{print $1}' publish/vaani.apk.sha256)"

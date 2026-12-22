@@ -1,0 +1,121 @@
+@page "/"
+@using System.Globalization
+@using CommunityToolkit.Maui.Media
+@using Vaani.Models
+@using Vaani.Services
+@inject ISpeechToText SpeechToText
+@inject IVoiceCommandParser CommandParser
+@inject IContactSearchService ContactSearchService
+@inject IDialerService DialerService
+@implements IDisposable
+
+<div class="container py-3" style="max-width: 500px;">
+    <h3 class="text-center mb-3">Vaani Voice Dialer</h3>
+
+    <LanguageToggle Culture="@selectedCulture" CultureChanged="@(c => selectedCulture = c)" />
+
+    <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" id="autoCallSwitch" @bind="autoCallDirect" />
+        <label class="form-check-label" for="autoCallSwitch">Place call directly (skip dialer screen)</label>
+    </div>
+
+    <div class="d-grid gap-2 mb-3">
+        <button class="btn @(isListening ? "btn-danger" : "btn-success") btn-lg py-3"
+                @onclick="@(isListening ? StopListeningAsync : StartListeningAsync)">
+            @(isListening ? "⏹ Stop Listening..." : "🎤 Start Listening")
+        </button>
+    </div>
+
+    <TranscriptCard Status="@statusMessage" Transcript="@recognizedText" Command="@lastCommand" />
+    <MatchResultsList Matches="@matches" OnSelect="DialMatchAsync" />
+</div>
+
+@code {
+    private string selectedCulture = "en-IN";
+    private bool autoCallDirect;
+    private bool isListening;
+    private string statusMessage = "Ready";
+    private string recognizedText = "";
+    private VoiceCommand? lastCommand;
+    private IReadOnlyList<ContactMatch> matches = Array.Empty<ContactMatch>();
+    private CancellationTokenSource? cts;
+
+    protected override void OnInitialized()
+    {
+        SpeechToText.RecognitionResultUpdated += OnRecognitionUpdated;
+        SpeechToText.RecognitionResultCompleted += OnRecognitionCompleted;
+    }
+
+    private async Task StartListeningAsync()
+    {
+        matches = Array.Empty<ContactMatch>();
+        recognizedText = "";
+        lastCommand = null;
+
+        if (!await DialerService.EnsurePermissionsAsync() ||
+            !await SpeechToText.RequestPermissions(CancellationToken.None))
+        {
+            statusMessage = "Required permissions were not granted.";
+            return;
+        }
+
+        cts = new CancellationTokenSource();
+        isListening = true;
+        statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं..." : "Listening...";
+
+        await SpeechToText.StartListenAsync(new SpeechToTextOptions
+        {
+            Culture = CultureInfo.GetCultureInfo(selectedCulture),
+            ShouldReportPartialResults = true
+        }, cts.Token);
+    }
+
+    private async Task StopListeningAsync()
+    {
+        cts?.Cancel();
+        await SpeechToText.StopListenAsync(CancellationToken.None);
+        isListening = false;
+        statusMessage = "Stopped.";
+    }
+
+    private void OnRecognitionUpdated(object? sender, SpeechToTextRecognitionResultUpdatedEventArgs args) =>
+        MainThread.BeginInvokeOnMainThread(() => { recognizedText = args.RecognitionResult; StateHasChanged(); });
+
+    private async void OnRecognitionCompleted(object? sender, SpeechToTextRecognitionResultCompletedEventArgs args)
+    {
+        await MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            isListening = false;
+            if (!args.RecognitionResult.IsSuccessful)
+            {
+                statusMessage = args.RecognitionResult.Exception?.Message ?? "Speech recognition failed.";
+                StateHasChanged();
+                return;
+            }
+
+            recognizedText = args.RecognitionResult.Text;
+            lastCommand = CommandParser.Parse(recognizedText, selectedCulture);
+            matches = await ContactSearchService.SearchAsync(lastCommand);
+
+            if (matches.Count == 1)
+                await DialMatchAsync(matches[0]);
+            else
+                statusMessage = matches.Count > 1 ? $"Found {matches.Count} matches." : "No matching contact or call found.";
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task DialMatchAsync(ContactMatch match)
+    {
+        statusMessage = $"Dialing {match.Name}...";
+        await DialerService.DialAsync(match.PhoneNumber, autoCallDirect);
+    }
+
+    public void Dispose()
+    {
+        SpeechToText.RecognitionResultUpdated -= OnRecognitionUpdated;
+        SpeechToText.RecognitionResultCompleted -= OnRecognitionCompleted;
+        cts?.Dispose();
+    }
+}

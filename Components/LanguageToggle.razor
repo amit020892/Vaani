@@ -1,0 +1,15 @@
+<div class="btn-group w-100 mb-3" role="group">
+    <button class="btn @(Culture == "en-IN" ? "btn-primary" : "btn-outline-primary")"
+            @onclick='() => CultureChanged.InvokeAsync("en-IN")'>
+        English (en-IN)
+    </button>
+    <button class="btn @(Culture == "hi-IN" ? "btn-primary" : "btn-outline-primary")"
+            @onclick='() => CultureChanged.InvokeAsync("hi-IN")'>
+        हिन्दी (hi-IN)
+    </button>
+</div>
+
+@code {
+    [Parameter] public string Culture { get; set; } = "en-IN";
+    [Parameter] public EventCallback<string> CultureChanged { get; set; }
+}

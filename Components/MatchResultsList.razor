@@ -1,0 +1,25 @@
+@using Vaani.Models
+
+@if (Matches.Count > 0)
+{
+    <div class="list-group">
+        @foreach (var match in Matches)
+        {
+            <button class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                    @onclick="() => OnSelect.InvokeAsync(match)">
+                <div>
+                    <div class="fw-bold">@match.Name</div>
+                    <div class="small text-muted">@match.PhoneNumber</div>
+                </div>
+                <span class="badge @(match.Source == "Recent Call" ? "bg-info text-dark" : "bg-secondary")">
+                    @match.Source
+                </span>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ContactMatch> Matches { get; set; } = Array.Empty<ContactMatch>();
+    [Parameter] public EventCallback<ContactMatch> OnSelect { get; set; }
+}

@@ -1,20 +1,13 @@
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Graphics;
-
 namespace Vaani;
 
-public sealed class App : Application
+public sealed class App : Microsoft.Maui.Controls.Application
 {
-    public App()
-    {
-    }
-
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var page = new ContentPage
         {
             Title = "Vaani",
-            BackgroundColor = Color.FromArgb("#1E3A8A"), // Bright Navy Blue so it's unmistakably not a black screen
+            BackgroundColor = Color.FromArgb("#1E3A8A"),
             Content = new VerticalStackLayout
             {
                 Spacing = 16,

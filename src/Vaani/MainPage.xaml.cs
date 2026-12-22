@@ -23,8 +23,8 @@ public partial class MainPage : ContentPage
         try
         {
             StatusLabel.Text = "Requesting contacts access…";
-            bool granted = await Permissions.RequestAsync<Permissions.ContactsRead>();
-            if (!granted)
+            var permission = await Permissions.RequestAsync<Permissions.ContactsRead>();
+            if (permission != PermissionStatus.Granted)
             {
                 StatusLabel.Text = "Contacts permission was not granted. You can try again.";
                 return;
@@ -90,11 +90,11 @@ public partial class MainPage : ContentPage
             {
                 ResultsPanel.Children.Add(new Border
                 {
-                    Stroke = Color.FromArgb("#E2E8F0"),
+                    Stroke = Microsoft.Maui.Graphics.Color.FromArgb("#E2E8F0"),
                     StrokeThickness = 1,
                     StrokeShape = new Microsoft.Maui.Controls.RoundRectangle { CornerRadius = 10 },
                     Padding = 14,
-                    BackgroundColor = Colors.White,
+                    BackgroundColor = Microsoft.Maui.Graphics.Colors.White,
                     Content = new VerticalStackLayout
                     {
                         Spacing = 4,
@@ -105,13 +105,13 @@ public partial class MainPage : ContentPage
                                 Text = match.Name,
                                 FontAttributes = FontAttributes.Bold,
                                 FontSize = 16,
-                                TextColor = Color.FromArgb("#0F172A")
+                                TextColor = Microsoft.Maui.Graphics.Color.FromArgb("#0F172A")
                             },
                             new Label
                             {
                                 Text = match.Number,
                                 FontSize = 14,
-                                TextColor = Color.FromArgb("#475569")
+                                TextColor = Microsoft.Maui.Graphics.Color.FromArgb("#475569")
                             }
                         }
                     }

@@ -21,8 +21,9 @@
 
     <div class="d-grid gap-2 mb-3">
         <button class="btn @(isListening ? "btn-danger" : "btn-success") btn-lg py-3"
+                disabled="@isStarting"
                 @onclick="@(isListening ? StopListeningAsync : StartListeningAsync)">
-            @(isListening ? "⏹ Stop Listening..." : "🎤 Start Listening")
+            @(isStarting ? "Starting..." : isListening ? "⏹ Stop Listening" : "🎤 Start Listening")
         </button>
     </div>
 
@@ -34,82 +35,147 @@
     private string selectedCulture = "en-IN";
     private bool autoCallDirect;
     private bool isListening;
+    private bool isStarting;
     private string statusMessage = "Ready";
     private string recognizedText = "";
     private VoiceCommand? lastCommand;
     private IReadOnlyList<ContactMatch> matches = Array.Empty<ContactMatch>();
     private CancellationTokenSource? cts;
+#if ANDROID
+    private Action? notificationStopHandler;
+#endif
 
     protected override void OnInitialized()
     {
         SpeechToText.RecognitionResultCompleted += OnRecognitionCompleted;
-        #if ANDROID
-Vaani.Platforms.Android.VoiceListeningForegroundService.StopRequestedFromNotification +=
-    () => MainThread.BeginInvokeOnMainThread(async () => await StopListeningAsync());
+#if ANDROID
+        notificationStopHandler = () =>
+            MainThread.BeginInvokeOnMainThread(async () => await StopListeningAsync(stopForeground: false));
+        Vaani.Platforms.Android.VoiceListeningForegroundService.StopRequestedFromNotification += notificationStopHandler;
 #endif
     }
 
     private async Task StartListeningAsync()
     {
-        await ForegroundService.StartAsync(
-    selectedCulture == "hi-IN" ? "हिन्दी में सुन रहे हैं..." : "Listening in English...");
+        if (isStarting || isListening)
+            return;
+
+        isStarting = true;
+        statusMessage = "Checking permissions...";
         matches = Array.Empty<ContactMatch>();
         recognizedText = "";
         lastCommand = null;
 
-        if (!await DialerService.EnsurePermissionsAsync())
+        try
         {
-            statusMessage = "Required permissions were not granted.";
-            return;
-        }
-
-        cts = new CancellationTokenSource();
-        isListening = true;
-        statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं..." : "Listening...";
-
-        var result = await ResilientSpeech.ListenWithRetryAsync(
-            selectedCulture,
-            partial => MainThread.BeginInvokeOnMainThread(() =>
+            // Request microphone/contact/call-log permissions before starting the
+            // Android microphone foreground service (required on modern Android).
+            if (!await DialerService.EnsurePermissionsAsync())
             {
-                recognizedText = partial;
-                StateHasChanged();
-            }),
-            cts.Token);
+                statusMessage = "Required permissions were not granted.";
+                return;
+            }
 
-        if (!result.Ok)
+            // The toolkit has its own speech permission check in addition to
+            // MAUI's microphone permission. Complete both before starting the
+            // Android microphone foreground service.
+            if (!await SpeechToText.RequestPermissions(CancellationToken.None))
+            {
+                statusMessage = "Speech recognition permission was not granted.";
+                return;
+            }
+
+            cts?.Cancel();
+            cts?.Dispose();
+            cts = new CancellationTokenSource();
+
+            await ForegroundService.StartAsync(
+                selectedCulture == "hi-IN" ? "हिन्दी में सुन रहे हैं..." : "Listening in English...");
+
+            isListening = true;
+            statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं..." : "Listening...";
+
+            var result = await ResilientSpeech.ListenWithRetryAsync(
+                selectedCulture,
+                partial => MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    recognizedText = partial;
+                    StateHasChanged();
+                }),
+                cts.Token);
+
+            if (!result.Ok)
+            {
+                isListening = false;
+                statusMessage = result.Message;
+                ForegroundService.Stop();
+            }
+            else
+            {
+                statusMessage = result.Message;
+            }
+        }
+        catch (OperationCanceledException)
         {
             isListening = false;
-            statusMessage = result.Message;
-            StateHasChanged();
+            statusMessage = "Listening cancelled.";
+            ForegroundService.Stop();
+        }
+        catch (Exception ex)
+        {
+            isListening = false;
+            statusMessage = $"Unable to start listening: {ex.Message}";
+            ForegroundService.Stop();
+        }
+        finally
+        {
+            isStarting = false;
+            await InvokeAsync(StateHasChanged);
         }
     }
 
-    private async Task StopListeningAsync()
+    private async Task StopListeningAsync(bool stopForeground = true)
     {
         cts?.Cancel();
-        await SpeechToText.StopListenAsync(CancellationToken.None);
+        try
+        {
+            await SpeechToText.StopListenAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Stop listening error: {ex.Message}");
+        }
+
         isListening = false;
+        isStarting = false;
         statusMessage = "Stopped.";
+
+        if (stopForeground)
+            ForegroundService.Stop();
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private async void OnRecognitionCompleted(object? sender, SpeechToTextRecognitionResultCompletedEventArgs args)
     {
-        await MainThread.InvokeOnMainThreadAsync(async () =>
+        try
         {
-            isListening = false;
-            if (!args.RecognitionResult.IsSuccessful)
+            await MainThread.InvokeOnMainThreadAsync(async () =>
             {
-                statusMessage = args.RecognitionResult.Exception?.Message ?? "Speech recognition failed.";
-                StateHasChanged();
-                return;
-            }
+                isListening = false;
 
-            recognizedText = args.RecognitionResult.Text;
-            lastCommand = CommandParser.Parse(recognizedText, selectedCulture);
-            matches = await ContactSearchService.SearchAsync(lastCommand);
+                if (!args.RecognitionResult.IsSuccessful)
+                {
+                    statusMessage = args.RecognitionResult.Exception?.Message ?? "Speech recognition failed.";
+                    ForegroundService.Stop();
+                    StateHasChanged();
+                    return;
+                }
 
-            try
-            {
+                recognizedText = args.RecognitionResult.Text;
+                lastCommand = CommandParser.Parse(recognizedText, selectedCulture);
+                matches = await ContactSearchService.SearchAsync(lastCommand);
+
                 if (matches.Count == 1)
                 {
                     await DialMatchAsync(matches[0]);
@@ -120,24 +186,39 @@ Vaani.Platforms.Android.VoiceListeningForegroundService.StopRequestedFromNotific
                         ? $"Found {matches.Count} matches."
                         : "No matching contact or call found.";
                 }
-            }
-            finally
-            {
+
                 ForegroundService.Stop();
                 StateHasChanged();
-            }
-        });
+            });
+        }
+        catch (Exception ex)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                isListening = false;
+                statusMessage = $"Voice processing failed: {ex.Message}";
+                ForegroundService.Stop();
+                StateHasChanged();
+            });
+        }
     }
 
     private async Task DialMatchAsync(ContactMatch match)
     {
         statusMessage = $"Dialing {match.Name}...";
-        await DialerService.DialAsync(match.PhoneNumber, autoCallDirect);
+        var started = await DialerService.DialAsync(match.PhoneNumber, autoCallDirect);
+        if (!started)
+            statusMessage = $"Could not start a call to {match.Name}. Check phone permissions or dialer availability.";
     }
 
     public void Dispose()
     {
         SpeechToText.RecognitionResultCompleted -= OnRecognitionCompleted;
+        cts?.Cancel();
         cts?.Dispose();
+#if ANDROID
+        if (notificationStopHandler is not null)
+            Vaani.Platforms.Android.VoiceListeningForegroundService.StopRequestedFromNotification -= notificationStopHandler;
+#endif
     }
 }

@@ -9,7 +9,6 @@ public sealed class AndroidDialerService : IDialerService
 
 #if ANDROID
         var callLogStatus = await Permissions.RequestAsync<CallLogPermission>();
-        var phoneStatus = await Permissions.RequestAsync<Permissions.Phone>();
         return micStatus == PermissionStatus.Granted &&
                contactsStatus == PermissionStatus.Granted &&
                callLogStatus == PermissionStatus.Granted;
@@ -18,35 +17,39 @@ public sealed class AndroidDialerService : IDialerService
 #endif
     }
 
-    public Task<bool> DialAsync(string phoneNumber, bool autoCall = false)
+    public async Task<bool> DialAsync(string phoneNumber, bool autoCall = false)
     {
         if (string.IsNullOrWhiteSpace(phoneNumber))
-            return Task.FromResult(false);
+            return false;
 
         try
         {
 #if ANDROID
             if (autoCall)
             {
+                var permission = await Permissions.RequestAsync<CallPhonePermission>();
+                if (permission != PermissionStatus.Granted)
+                    return false;
+
                 var callIntent = new Intent(Intent.ActionCall);
                 callIntent.SetData(Android.Net.Uri.Parse($"tel:{phoneNumber}"));
                 callIntent.AddFlags(ActivityFlags.NewTask);
                 Platform.AppContext.StartActivity(callIntent);
-                return Task.FromResult(true);
+                return true;
             }
 #endif
             if (PhoneDialer.Default.IsSupported)
             {
                 PhoneDialer.Default.Open(phoneNumber);
-                return Task.FromResult(true);
+                return true;
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Dial error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Dial error: {ex}");
         }
 
-        return Task.FromResult(false);
+        return false;
     }
 
 #if ANDROID
@@ -54,6 +57,12 @@ public sealed class AndroidDialerService : IDialerService
     {
         public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
             new[] { (Android.Manifest.Permission.ReadCallLog, true) };
+    }
+
+    private sealed class CallPhonePermission : Permissions.BasePlatformPermission
+    {
+        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
+            new[] { (Android.Manifest.Permission.CallPhone, true) };
     }
 #endif
 }

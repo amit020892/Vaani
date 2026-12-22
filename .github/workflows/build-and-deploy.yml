@@ -11,6 +11,9 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
 
     steps:
       - name: Checkout repository
@@ -71,7 +74,6 @@ jobs:
             -r android-arm64 \
             -p:AndroidPackageFormat=apk \
             -p:PublishTrimmed=false \
-             \
             -p:AndroidEnableMarshalMethods=false \
             -p:PublishReadyToRun=false \
             -p:DebugSymbols=false \

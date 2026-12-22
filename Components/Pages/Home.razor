@@ -1,9 +1,9 @@
 @page "/"
-@using System.Globalization
 @using CommunityToolkit.Maui.Media
 @using Vaani.Models
 @using Vaani.Services
 @inject ISpeechToText SpeechToText
+@inject ResilientSpeechService ResilientSpeech
 @inject IVoiceCommandParser CommandParser
 @inject IContactSearchService ContactSearchService
 @inject IDialerService DialerService
@@ -11,6 +11,8 @@
 
 <div class="container py-3" style="max-width: 500px;">
     <h3 class="text-center mb-3">Vaani Voice Dialer</h3>
+
+    <BatteryOptimizationBanner />
 
     <LanguageToggle Culture="@selectedCulture" CultureChanged="@(c => selectedCulture = c)" />
 
@@ -42,7 +44,6 @@
 
     protected override void OnInitialized()
     {
-        SpeechToText.RecognitionResultUpdated += OnRecognitionUpdated;
         SpeechToText.RecognitionResultCompleted += OnRecognitionCompleted;
     }
 
@@ -52,8 +53,7 @@
         recognizedText = "";
         lastCommand = null;
 
-        if (!await DialerService.EnsurePermissionsAsync() ||
-            !await SpeechToText.RequestPermissions(CancellationToken.None))
+        if (!await DialerService.EnsurePermissionsAsync())
         {
             statusMessage = "Required permissions were not granted.";
             return;
@@ -63,11 +63,21 @@
         isListening = true;
         statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं..." : "Listening...";
 
-        await SpeechToText.StartListenAsync(new SpeechToTextOptions
+        var result = await ResilientSpeech.ListenWithRetryAsync(
+            selectedCulture,
+            partial => MainThread.BeginInvokeOnMainThread(() =>
+            {
+                recognizedText = partial;
+                StateHasChanged();
+            }),
+            cts.Token);
+
+        if (!result.Ok)
         {
-            Culture = CultureInfo.GetCultureInfo(selectedCulture),
-            ShouldReportPartialResults = true
-        }, cts.Token);
+            isListening = false;
+            statusMessage = result.Message;
+            StateHasChanged();
+        }
     }
 
     private async Task StopListeningAsync()
@@ -77,9 +87,6 @@
         isListening = false;
         statusMessage = "Stopped.";
     }
-
-    private void OnRecognitionUpdated(object? sender, SpeechToTextRecognitionResultUpdatedEventArgs args) =>
-        MainThread.BeginInvokeOnMainThread(() => { recognizedText = args.RecognitionResult; StateHasChanged(); });
 
     private async void OnRecognitionCompleted(object? sender, SpeechToTextRecognitionResultCompletedEventArgs args)
     {
@@ -114,7 +121,6 @@
 
     public void Dispose()
     {
-        SpeechToText.RecognitionResultUpdated -= OnRecognitionUpdated;
         SpeechToText.RecognitionResultCompleted -= OnRecognitionCompleted;
         cts?.Dispose();
     }

@@ -1,0 +1,47 @@
+@using Vaani.Services
+@inject IBatteryOptimizationService BatteryService
+
+@if (!isExempt)
+{
+    <div class="alert alert-warning border-warning mb-3" role="alert">
+        <div class="fw-bold mb-1">Battery Optimization Active</div>
+        <div class="small mb-2">
+            Android Doze or OEM killers may pause speech recognition, contact queries, or auto-dialing.
+        </div>
+        <div class="small text-muted mb-2">@guidance</div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-warning" @onclick="RequestWhitelist">
+                Allow Unrestricted Battery
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="OpenSettings">
+                Open Battery Settings
+            </button>
+            <button type="button" class="btn btn-sm btn-link text-dark" @onclick="RefreshStatus">
+                Recheck
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isExempt = true;
+    private string guidance = "";
+
+    protected override void OnInitialized() => RefreshStatus();
+
+    private void RefreshStatus()
+    {
+        isExempt = BatteryService.IsIgnoringBatteryOptimizations();
+        guidance = BatteryService.GetManufacturerGuidance();
+    }
+
+    private void RequestWhitelist()
+    {
+        BatteryService.RequestIgnoreBatteryOptimizations();
+    }
+
+    private void OpenSettings()
+    {
+        BatteryService.OpenBatterySettings();
+    }
+}

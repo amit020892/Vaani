@@ -26,6 +26,8 @@ public static class MauiProgram
 #endif
 
         builder.Services.AddSingleton<ISpeechToText>(SpeechToText.Default);
+        builder.Services.AddSingleton<IBatteryOptimizationService, AndroidBatteryOptimizationService>();
+        builder.Services.AddSingleton<ResilientSpeechService>();
         builder.Services.AddSingleton<INameNormalizer, DevanagariTransliterator>();
         builder.Services.AddSingleton<IVoiceCommandParser, BilingualVoiceCommandParser>();
         builder.Services.AddSingleton<IContactSearchService, AndroidContactSearchService>();

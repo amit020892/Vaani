@@ -44,7 +44,7 @@ public sealed class ResilientSpeechService
 
                     return (true, "Listening...");
                 }
-                catch (OperationCanceledException)
+                catch (System.OperationCanceledException)
                 {
                     throw;
                 }

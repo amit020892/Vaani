@@ -48,7 +48,7 @@ public sealed class VoiceListeningForegroundService : Service
         if (action == ActionUpdate && IsServiceRunning)
         {
             var manager = NotificationManagerCompat.From(this);
-            manager.Notify(NotificationId, notification);
+            manager?.Notify(NotificationId, notification);
             return StartCommandResult.Sticky;
         }
 
@@ -109,7 +109,7 @@ public sealed class VoiceListeningForegroundService : Service
         return new NotificationCompat.Builder(this, ChannelId)
             .SetContentTitle("Vaani Voice Dialer")
             .SetContentText(statusText)
-            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetSmallIcon(global::Android.Resource.Drawable.IcBtnSpeakNow)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
             .SetPriority(NotificationCompat.PriorityLow)

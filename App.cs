@@ -1,13 +1,16 @@
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
+
 namespace Vaani;
 
-public sealed class App : Microsoft.Maui.Controls.Application
+public sealed class App : MauiApplication
 {
-    protected override Window CreateWindow(IActivationState? activationState)
+    protected override MauiWindow CreateWindow(IActivationState? activationState)
     {
-        var page = new ContentPage
+        var page = new MauiContentPage
         {
             Title = "Vaani",
-            BackgroundColor = Color.FromArgb("#1E3A8A"),
+            BackgroundColor = MauiColor.FromArgb("#1E3A8A"),
             Content = new VerticalStackLayout
             {
                 Spacing = 16,
@@ -16,7 +19,7 @@ public sealed class App : Microsoft.Maui.Controls.Application
                 Padding = new Thickness(24),
                 Children =
                 {
-                    new Label
+                    new MauiLabel
                     {
                         Text = "Vaani Smoke Test OK",
                         TextColor = Colors.White,
@@ -24,18 +27,18 @@ public sealed class App : Microsoft.Maui.Controls.Application
                         FontAttributes = FontAttributes.Bold,
                         HorizontalTextAlignment = TextAlignment.Center
                     },
-                    new Label
+                    new MauiLabel
                     {
                         Text = ".NET 10 MAUI Android UI rendered successfully.",
-                        TextColor = Color.FromArgb("#DBEAFE"),
+                        TextColor = MauiColor.FromArgb("#DBEAFE"),
                         FontSize = 16,
                         HorizontalTextAlignment = TextAlignment.Center
                     },
-                    new Button
+                    new MauiButton
                     {
                         Text = "Tap to verify UI thread",
                         BackgroundColor = Colors.White,
-                        TextColor = Color.FromArgb("#1E3A8A"),
+                        TextColor = MauiColor.FromArgb("#1E3A8A"),
                         CornerRadius = 8,
                         Padding = new Thickness(20, 12)
                     }
@@ -43,6 +46,6 @@ public sealed class App : Microsoft.Maui.Controls.Application
             }
         };
 
-        return new Window(page);
+        return new MauiWindow(page);
     }
 }

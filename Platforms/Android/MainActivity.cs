@@ -2,7 +2,6 @@ using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using Android.Runtime;
-using Android.Widget;
 using System;
 using System.Threading.Tasks;
 
@@ -46,14 +45,14 @@ public class MainActivity : MauiAppCompatActivity
     {
         RunOnUiThread(() =>
         {
-            var scroll = new ScrollView(this);
-            var tv = new TextView(this)
+            var scroll = new AndroidScrollView(this);
+            var tv = new AndroidTextView(this)
             {
                 Text = $"{title}\n\n{details}",
                 TextSize = 12f
             };
-            tv.SetTextColor(global::Android.Graphics.Color.White);
-            tv.SetBackgroundColor(global::Android.Graphics.Color.ParseColor("#7F1D1D"));
+            tv.SetTextColor(AndroidColor.White);
+            tv.SetBackgroundColor(AndroidColor.ParseColor("#7F1D1D"));
             tv.SetPadding(32, 64, 32, 32);
             scroll.AddView(tv);
             SetContentView(scroll);

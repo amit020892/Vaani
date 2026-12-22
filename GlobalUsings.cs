@@ -4,6 +4,13 @@ global using System.Text.RegularExpressions;
 global using CommunityToolkit.Maui.Media;
 global using Microsoft.Maui.ApplicationModel;
 global using Microsoft.Maui.ApplicationModel.Communication;
+global using MauiApplication = Microsoft.Maui.Controls.Application;
+global using MauiScrollView = Microsoft.Maui.Controls.ScrollView;
+global using MauiButton = Microsoft.Maui.Controls.Button;
+global using MauiLabel = Microsoft.Maui.Controls.Label;
+global using MauiContentPage = Microsoft.Maui.Controls.ContentPage;
+global using MauiWindow = Microsoft.Maui.Controls.Window;
+global using MauiColor = Microsoft.Maui.Graphics.Color;
 global using Vaani.Models;
 global using Vaani.Services;
 #if ANDROID
@@ -15,5 +22,9 @@ global using Android.Net;
 global using Android.OS;
 global using Android.Provider;
 global using AndroidX.Core.App;
+global using AndroidApplication = Android.App.Application;
+global using AndroidScrollView = Android.Widget.ScrollView;
+global using AndroidTextView = Android.Widget.TextView;
+global using AndroidColor = Android.Graphics.Color;
 global using Vaani.Platforms.Android;
 #endif

@@ -2,19 +2,16 @@ namespace Vaani.Services;
 
 public sealed class AndroidDialerService : IDialerService
 {
+    // Listening and contact search need only microphone and contacts access.
+    // Call-log access is requested lazily by AndroidContactSearchService, and
+    // CALL_PHONE is requested only when direct-call mode is selected.
     public async Task<bool> EnsurePermissionsAsync()
     {
         var micStatus = await Permissions.RequestAsync<Permissions.Microphone>();
         var contactsStatus = await Permissions.RequestAsync<Permissions.ContactsRead>();
 
-#if ANDROID
-        var callLogStatus = await Permissions.RequestAsync<CallLogPermission>();
         return micStatus == PermissionStatus.Granted &&
-               contactsStatus == PermissionStatus.Granted &&
-               callLogStatus == PermissionStatus.Granted;
-#else
-        return micStatus == PermissionStatus.Granted && contactsStatus == PermissionStatus.Granted;
-#endif
+               contactsStatus == PermissionStatus.Granted;
     }
 
     public async Task<bool> DialAsync(string phoneNumber, bool autoCall = false)
@@ -53,12 +50,6 @@ public sealed class AndroidDialerService : IDialerService
     }
 
 #if ANDROID
-    private sealed class CallLogPermission : Permissions.BasePlatformPermission
-    {
-        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
-            new[] { (Android.Manifest.Permission.ReadCallLog, true) };
-    }
-
     private sealed class CallPhonePermission : Permissions.BasePlatformPermission
     {
         public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>

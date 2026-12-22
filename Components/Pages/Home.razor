@@ -22,7 +22,7 @@
     <div class="d-grid gap-2 mb-3">
         <button class="btn @(isListening ? "btn-danger" : "btn-success") btn-lg py-3"
                 disabled="@isStarting"
-                @onclick="@(isListening ? StopListeningAsync : StartListeningAsync)">
+                @onclick="ToggleListeningAsync">
             @(isStarting ? "Starting..." : isListening ? "⏹ Stop Listening" : "🎤 Start Listening")
         </button>
     </div>
@@ -53,6 +53,11 @@
             MainThread.BeginInvokeOnMainThread(async () => await StopListeningAsync(stopForeground: false));
         Vaani.Platforms.Android.VoiceListeningForegroundService.StopRequestedFromNotification += notificationStopHandler;
 #endif
+    }
+
+    private Task ToggleListeningAsync()
+    {
+        return isListening ? StopListeningAsync() : StartListeningAsync();
     }
 
     private async Task StartListeningAsync()

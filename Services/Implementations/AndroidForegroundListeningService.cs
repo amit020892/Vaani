@@ -14,29 +14,22 @@ public sealed class AndroidForegroundListeningService : IForegroundListeningServ
         }
     }
 
-    public async Task StartAsync(string statusText = "Listening in background...")
+    public Task StartAsync(string statusText = "Listening in background...")
     {
 #if ANDROID
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
-        {
-            var status = await Permissions.RequestAsync<Permissions.PostNotifications>();
-            if (status != PermissionStatus.Granted)
-                return;
-        }
-
-        var context = Platform.AppContext;
-        if (context is null)
-            return;
+        var context = Platform.AppContext
+            ?? throw new InvalidOperationException("Android application context is unavailable.");
 
         var intent = new Intent(context, typeof(VoiceListeningForegroundService));
         intent.SetAction(VoiceListeningForegroundService.ActionStart);
         intent.PutExtra(VoiceListeningForegroundService.ExtraStatusText, statusText);
 
-        // Android 10 (API 29) requires StartForegroundService.
+        // POST_NOTIFICATIONS controls drawer visibility on Android 13+, not whether
+        // an app may start a foreground service. Do not block microphone startup
+        // when the user declines notification permission.
         context.StartForegroundService(intent);
-#else
-        await Task.CompletedTask;
 #endif
+        return Task.CompletedTask;
     }
 
     public void UpdateStatus(string statusText)

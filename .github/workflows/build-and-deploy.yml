@@ -14,6 +14,9 @@ jobs:
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
       NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
     steps:
       - name: Checkout repository
@@ -47,8 +50,17 @@ jobs:
             keystore.meta
           key: vaani-keystore-v3-${{ github.repository_id }}
 
+      - name: Restore signing key from GitHub secrets
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > vaani.keystore
+          printf '%s\n%s\n' "$ANDROID_KEY_ALIAS" "$ANDROID_KEYSTORE_PASSWORD" > keystore.meta
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+
       - name: Ensure keystore exists (first-run fallback)
-        if: steps.keystore.outputs.cache-hit != 'true'
+        if: steps.keystore.outputs.cache-hit != 'true' && env.ANDROID_KEYSTORE_BASE64 == ''
         run: |
           PASS="$(openssl rand -hex 16)"
           keytool -genkeypair -v \
@@ -59,7 +71,7 @@ jobs:
             -validity 10000 \
             -storepass "$PASS" \
             -keypass "$PASS" \
-            -dname "CN=Amit, OU=Vaani, O=Vaani, C=IN"
+            -dname "CN=Vaani, OU=Vaani, O=Vaani, C=IN"
           printf 'vaani\n%s\n' "$PASS" > keystore.meta
           echo "::add-mask::$PASS"
 

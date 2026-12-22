@@ -27,8 +27,8 @@ public sealed class CrashReportService : ICrashReportService
             sb.AppendLine($"Source: {source}");
             sb.AppendLine($"AppVersion: {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})");
 #if ANDROID
-            sb.AppendLine($"Device: {global::Android.OS.Build.Manufacturer} {global::Android.OS.Build.Model}");
-            sb.AppendLine($"Android SDK: {(int)global::Android.OS.Build.VERSION.SdkInt} ({global::Android.OS.Build.VERSION.Release})");
+            sb.AppendLine($"Device: {Android.OS.Build.Manufacturer} {Android.OS.Build.Model}");
+            sb.AppendLine($"Android SDK: {(int)Android.OS.Build.VERSION.SdkInt} ({Android.OS.Build.VERSION.Release})");
 #endif
             sb.AppendLine(new string('-', 60));
             sb.AppendLine(exception.ToString());
@@ -82,20 +82,20 @@ public sealed class CrashReportService : ICrashReportService
             if (body.Length > 6000)
                 body = body[..6000] + "\n... [truncated; full report saved at " + path + "]";
 
-            string subject = Uri.EscapeDataString($"Vaani Crash Report ({AppInfo.Current.VersionString})");
-            string encodedBody = Uri.EscapeDataString(body);
+            string subject = System.Uri.EscapeDataString($"Vaani Crash Report ({AppInfo.Current.VersionString})");
+            string encodedBody = System.Uri.EscapeDataString(body);
             string mailtoUri = $"mailto:{RecipientEmail}?subject={subject}&body={encodedBody}";
 
 #if ANDROID
             var context = Platform.AppContext;
             if (context is not null)
             {
-                var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionSendto);
-                intent.SetData(global::Android.Net.Uri.Parse($"mailto:{RecipientEmail}"));
-                intent.PutExtra(global::Android.Content.Intent.ExtraEmail, new[] { RecipientEmail });
-                intent.PutExtra(global::Android.Content.Intent.ExtraSubject, $"Vaani Crash Report ({AppInfo.Current.VersionString})");
-                intent.PutExtra(global::Android.Content.Intent.ExtraText, body);
-                intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
+                var intent = new Android.Content.Intent(Android.Content.Intent.ActionSendto);
+                intent.SetData(Android.Net.Uri.Parse($"mailto:{RecipientEmail}"));
+                intent.PutExtra(Android.Content.Intent.ExtraEmail, new[] { RecipientEmail });
+                intent.PutExtra(Android.Content.Intent.ExtraSubject, $"Vaani Crash Report ({AppInfo.Current.VersionString})");
+                intent.PutExtra(Android.Content.Intent.ExtraText, body);
+                intent.AddFlags(Android.Content.ActivityFlags.NewTask);
                 context.StartActivity(intent);
                 Preferences.Default.Remove(PendingKey);
                 return true;

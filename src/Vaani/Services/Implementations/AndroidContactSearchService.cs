@@ -2,45 +2,40 @@ namespace Vaani.Services;
 
 public sealed class AndroidContactSearchService : IContactSearchService
 {
+    private const int MaximumRowsToRead = 3000;
     private readonly INameNormalizer _normalizer;
 
     public AndroidContactSearchService(INameNormalizer normalizer) => _normalizer = normalizer;
 
-    public async Task<IReadOnlyList<ContactMatch>> SearchAsync(VoiceCommand command, int maxResults = 10)
+    public async Task<ContactSearchResult> SearchAsync(
+        string query,
+        int maxResults = 20,
+        CancellationToken cancellationToken = default)
     {
-        var query = command.NormalizedQuery?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(query))
+            return new(ContactSearchStatus.InvalidQuery, Array.Empty<ContactPerson>(), "Enter a name to search.");
+
         var normalizedQuery = _normalizer.NormalizeForSearch(query);
-
-        // Do not touch the sensitive call-log provider for an ordinary contact
-        // request. Ask for its permission only for an explicit recent-call action.
-        if (command.Action == CommandAction.DialRecentCall)
-        {
-#if ANDROID
-            var permission = await Permissions.RequestAsync<CallLogPermission>();
-            if (permission != PermissionStatus.Granted)
-                return Array.Empty<ContactMatch>();
-#endif
-            return await QueryRecentCallsAsync(query, normalizedQuery, maxResults);
-        }
-
-        return await QueryContactsAsync(query, normalizedQuery, maxResults);
-    }
-
-    private Task<List<ContactMatch>> QueryContactsAsync(string rawQuery, string normalizedQuery, int maxResults)
-    {
-        var results = new List<ContactMatch>();
-        if (string.IsNullOrWhiteSpace(rawQuery))
-            return Task.FromResult(results);
+        if (string.IsNullOrWhiteSpace(normalizedQuery))
+            return new(ContactSearchStatus.InvalidQuery, Array.Empty<ContactPerson>(), "Enter a name to search.");
 
 #if ANDROID
         try
         {
+            var permission = await Permissions.RequestAsync<Permissions.ContactsRead>();
+            if (permission != PermissionStatus.Granted)
+                return new(ContactSearchStatus.PermissionDenied, Array.Empty<ContactPerson>(),
+                    "Contacts permission was not granted. You can still try a phone number in your system dialer.");
+
+            cancellationToken.ThrowIfCancellationRequested();
             var uri = ContactsContract.CommonDataKinds.Phone.ContentUri;
             if (uri is null)
-                return Task.FromResult(results);
+                return new(ContactSearchStatus.ProviderUnavailable, Array.Empty<ContactPerson>(),
+                    "The Android contacts provider is unavailable.");
 
             string[] projection =
             {
+                ContactsContract.CommonDataKinds.Phone.InterfaceConsts.ContactId,
                 ContactsContract.CommonDataKinds.Phone.InterfaceConsts.DisplayName,
                 ContactsContract.CommonDataKinds.Phone.Number
             };
@@ -49,80 +44,70 @@ public sealed class AndroidContactSearchService : IContactSearchService
                 uri, projection, null, null,
                 $"{ContactsContract.CommonDataKinds.Phone.InterfaceConsts.DisplayName} ASC");
 
-            if (cursor is not null && cursor.MoveToFirst())
+            if (cursor is null)
+                return new(ContactSearchStatus.ProviderUnavailable, Array.Empty<ContactPerson>(),
+                    "Android could not open the contacts provider.");
+
+            var grouped = new Dictionary<string, (string Name, int Score, List<ContactPhoneNumber> Numbers)>();
+            int idIndex = cursor.GetColumnIndex(projection[0]);
+            int nameIndex = cursor.GetColumnIndex(projection[1]);
+            int numberIndex = cursor.GetColumnIndex(projection[2]);
+            int rowsRead = 0;
+
+            while (cursor.MoveToNext() && rowsRead++ < MaximumRowsToRead)
             {
-                int nameIdx = cursor.GetColumnIndex(projection[0]);
-                int numIdx = cursor.GetColumnIndex(projection[1]);
+                cancellationToken.ThrowIfCancellationRequested();
 
-                do
-                {
-                    string name = nameIdx >= 0 ? cursor.GetString(nameIdx) ?? string.Empty : string.Empty;
-                    string number = numIdx >= 0 ? cursor.GetString(numIdx) ?? string.Empty : string.Empty;
-                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(number))
-                        continue;
+                string contactId = idIndex >= 0 ? cursor.GetString(idIndex) ?? string.Empty : string.Empty;
+                string name = nameIndex >= 0 ? cursor.GetString(nameIndex) ?? string.Empty : string.Empty;
+                string number = numberIndex >= 0 ? cursor.GetString(numberIndex) ?? string.Empty : string.Empty;
+                if (string.IsNullOrWhiteSpace(contactId) ||
+                    string.IsNullOrWhiteSpace(name) ||
+                    string.IsNullOrWhiteSpace(number))
+                    continue;
 
-                    int score = ScoreMatch(name, rawQuery, normalizedQuery);
-                    if (score > 0)
-                        results.Add(new ContactMatch(name, number, "Contact", score));
-                } while (cursor.MoveToNext());
+                int score = ScoreMatch(name, query, normalizedQuery);
+                if (score == 0)
+                    continue;
+
+                if (!grouped.TryGetValue(contactId, out var person))
+                    person = (name, score, new List<ContactPhoneNumber>());
+
+                string numberKey = NormalizeNumber(number);
+                if (!person.Numbers.Any(x => NormalizeNumber(x.Number) == numberKey))
+                    person.Numbers.Add(new ContactPhoneNumber(number, "Saved number"));
+
+                grouped[contactId] = (person.Name, Math.Max(person.Score, score), person.Numbers);
             }
+
+            var people = grouped
+                .Select(x => new ContactPerson(x.Key, x.Value.Name,
+                    x.Value.Numbers.AsReadOnly(), x.Value.Score))
+                .OrderByDescending(x => x.Score)
+                .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Take(Math.Clamp(maxResults, 1, 50))
+                .ToArray();
+
+            return people.Length == 0
+                ? new(ContactSearchStatus.NoMatches, people, "No matching contact was found.")
+                : new(ContactSearchStatus.Success, people);
+        }
+        catch (System.OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Contact search failed: {ex}");
+            System.Diagnostics.Debug.WriteLine($"Contact search provider error: {ex.GetType().Name}");
+            return new(ContactSearchStatus.Failure, Array.Empty<ContactPerson>(),
+                "Contact search failed. Please try again.");
         }
+#else
+        await Task.CompletedTask;
+        return new(ContactSearchStatus.ProviderUnavailable, Array.Empty<ContactPerson>(),
+            "Contact search is available on Android devices.");
 #endif
-        return Task.FromResult(results.OrderByDescending(m => m.Score).Take(maxResults).ToList());
     }
-
-    private Task<List<ContactMatch>> QueryRecentCallsAsync(string rawQuery, string normalizedQuery, int maxResults)
-    {
-        var results = new List<ContactMatch>();
-#if ANDROID
-        try
-        {
-            var uri = CallLog.Calls.ContentUri;
-            if (uri is null)
-                return Task.FromResult(results);
-
-            string[] projection = { CallLog.Calls.CachedName, CallLog.Calls.Number, CallLog.Calls.Date };
-            using ICursor? cursor = Platform.AppContext.ContentResolver?.Query(
-                uri, projection, null, null, $"{CallLog.Calls.Date} DESC");
-
-            if (cursor is not null && cursor.MoveToFirst())
-            {
-                int nameIdx = cursor.GetColumnIndex(projection[0]);
-                int numIdx = cursor.GetColumnIndex(projection[1]);
-
-                do
-                {
-                    string name = nameIdx >= 0 ? cursor.GetString(nameIdx) ?? "Unknown" : "Unknown";
-                    string number = numIdx >= 0 ? cursor.GetString(numIdx) ?? string.Empty : string.Empty;
-                    if (string.IsNullOrWhiteSpace(number))
-                        continue;
-
-                    int score = string.IsNullOrWhiteSpace(rawQuery) ? 50 : ScoreMatch(name, rawQuery, normalizedQuery);
-                    if (score > 0 || (!string.IsNullOrWhiteSpace(rawQuery) &&
-                                      number.Contains(rawQuery, StringComparison.OrdinalIgnoreCase)))
-                        results.Add(new ContactMatch(name, number, "Recent Call", score));
-                } while (cursor.MoveToNext() && results.Count < maxResults * 2);
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Recent-call search failed: {ex}");
-        }
-#endif
-        return Task.FromResult(results.OrderByDescending(m => m.Score).Take(maxResults).ToList());
-    }
-
-#if ANDROID
-    private sealed class CallLogPermission : Permissions.BasePlatformPermission
-    {
-        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
-            new[] { (Android.Manifest.Permission.ReadCallLog, true) };
-    }
-#endif
 
     private int ScoreMatch(string candidate, string rawQuery, string normalizedQuery)
     {
@@ -133,14 +118,21 @@ public sealed class AndroidContactSearchService : IContactSearchService
             return 80;
 
         var normalizedCandidate = _normalizer.NormalizeForSearch(candidate);
-        if (!string.IsNullOrWhiteSpace(normalizedQuery) &&
-            normalizedCandidate.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+        if (normalizedCandidate.Equals(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+            return 95;
+
+        if (normalizedCandidate.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
             return 70;
 
-        if (!string.IsNullOrWhiteSpace(normalizedQuery) &&
-            candidate.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+        var queryTokens = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var candidateTokens = normalizedCandidate.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (queryTokens.Length > 0 && queryTokens.All(q =>
+                candidateTokens.Any(c => c.StartsWith(q, StringComparison.OrdinalIgnoreCase))))
             return 60;
 
         return 0;
     }
+
+    private static string NormalizeNumber(string number) =>
+        new(number.Where(char.IsDigit).ToArray());
 }

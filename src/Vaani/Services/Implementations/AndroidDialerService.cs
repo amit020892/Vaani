@@ -2,58 +2,33 @@ namespace Vaani.Services;
 
 public sealed class AndroidDialerService : IDialerService
 {
-    // Listening and contact search need only microphone and contacts access.
-    // Call-log access is requested lazily by AndroidContactSearchService, and
-    // CALL_PHONE is requested only when direct-call mode is selected.
+    // Voice requires microphone access only. Contacts permission is requested
+    // by the contact-search service when a search is actually submitted.
     public async Task<bool> EnsurePermissionsAsync()
     {
         var micStatus = await Permissions.RequestAsync<Permissions.Microphone>();
-        var contactsStatus = await Permissions.RequestAsync<Permissions.ContactsRead>();
-
-        return micStatus == PermissionStatus.Granted &&
-               contactsStatus == PermissionStatus.Granted;
+        return micStatus == PermissionStatus.Granted;
     }
 
-    public async Task<bool> DialAsync(string phoneNumber, bool autoCall = false)
+    public Task<bool> DialAsync(string phoneNumber, bool autoCall = false)
     {
         if (string.IsNullOrWhiteSpace(phoneNumber))
-            return false;
+            return Task.FromResult(false);
 
         try
         {
-#if ANDROID
-            if (autoCall)
-            {
-                var permission = await Permissions.RequestAsync<CallPhonePermission>();
-                if (permission != PermissionStatus.Granted)
-                    return false;
-
-                var callIntent = new Intent(Intent.ActionCall);
-                callIntent.SetData(Android.Net.Uri.Parse($"tel:{phoneNumber}"));
-                callIntent.AddFlags(ActivityFlags.NewTask);
-                Platform.AppContext.StartActivity(callIntent);
-                return true;
-            }
-#endif
+            // Always open the system dialer. Never place a call directly.
             if (PhoneDialer.Default.IsSupported)
             {
                 PhoneDialer.Default.Open(phoneNumber);
-                return true;
+                return Task.FromResult(true);
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Dial error: {ex}");
+            System.Diagnostics.Debug.WriteLine($"Dialer launch failed: {ex.GetType().Name}");
         }
 
-        return false;
+        return Task.FromResult(false);
     }
-
-#if ANDROID
-    private sealed class CallPhonePermission : Permissions.BasePlatformPermission
-    {
-        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
-            new[] { (Android.Manifest.Permission.CallPhone, true) };
-    }
-#endif
 }

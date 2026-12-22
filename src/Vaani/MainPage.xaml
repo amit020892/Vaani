@@ -2,42 +2,49 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:components="clr-namespace:Vaani.Components"
     x:Class="Vaani.MainPage"
+    Title="Vaani"
     BackgroundColor="#F8FAFC">
 
-    <Grid BackgroundColor="#F8FAFC">
-        <BlazorWebView
-            x:Name="VaaniBlazorWebView"
-            HostPage="wwwroot/index.html">
-            <BlazorWebView.RootComponents>
-                <RootComponent Selector="#app" ComponentType="{x:Type components:Routes}" />
-            </BlazorWebView.RootComponents>
-        </BlazorWebView>
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="18">
+            <Label
+                Text="Vaani"
+                FontSize="32"
+                FontAttributes="Bold"
+                TextColor="#0F172A" />
 
-        <!-- Native fallback stays visible until the root Blazor component renders. -->
-        <Grid
-            x:Name="StartupOverlay"
-            BackgroundColor="#F8FAFC"
-            InputTransparent="True">
+            <Label
+                Text="Search your contacts"
+                FontSize="18"
+                TextColor="#334155" />
+
+            <Entry
+                x:Name="SearchEntry"
+                Placeholder="Enter a name or phone number"
+                ReturnType="Search"
+                Completed="SearchButton_Clicked"
+                BackgroundColor="White"
+                TextColor="#0F172A"
+                PlaceholderColor="#64748B" />
+
+            <Button
+                Text="Search contacts"
+                Clicked="SearchButton_Clicked"
+                BackgroundColor="#15803D"
+                TextColor="White"
+                CornerRadius="10"
+                HeightRequest="52" />
+
+            <Label
+                x:Name="StatusLabel"
+                Text="Enter a name, then tap Search contacts."
+                FontSize="14"
+                TextColor="#475569" />
+
             <VerticalStackLayout
-                Padding="24"
-                Spacing="12"
-                HorizontalOptions="Center"
-                VerticalOptions="Center">
-                <Label
-                    Text="Vaani is starting..."
-                    FontSize="22"
-                    FontAttributes="Bold"
-                    TextColor="#1E3A8A"
-                    HorizontalTextAlignment="Center" />
-                <Label
-                    x:Name="StartupDetail"
-                    Text="Creating the MAUI page..."
-                    FontSize="14"
-                    TextColor="#334155"
-                    HorizontalTextAlignment="Center" />
-            </VerticalStackLayout>
-        </Grid>
-    </Grid>
+                x:Name="ResultsPanel"
+                Spacing="10" />
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

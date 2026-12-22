@@ -19,11 +19,10 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
 
-        // Keep BlazorWebView diagnostics available in Release Android logcat.
-        builder.Logging.AddDebug();
+        // Trace categories are enabled; StartupDiagnostics writes directly to
+        // Android logcat so this works without an additional logging provider.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Components.WebView", LogLevel.Trace);
 
-        // Register the CommunityToolkit speech implementation and app services.
         builder.Services.AddSingleton<ISpeechToText>(SpeechToText.Default);
 
         builder.Services.AddSingleton<IBatteryOptimizationService, AndroidBatteryOptimizationService>();

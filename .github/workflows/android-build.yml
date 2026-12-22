@@ -1,0 +1,192 @@
+name: Vaani - Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vaani-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore cached signing key
+        id: signing-cache
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        uses: actions/cache@v4
+        with:
+          path: |
+            vaani.keystore
+            keystore.meta
+          key: vaani-android-signing-v1-${{ github.repository_id }}
+
+      - name: Validate and restore signing key from secrets
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > vaani.keystore
+          printf '%s\n%s\n' "$ANDROID_KEY_ALIAS" "$ANDROID_KEYSTORE_PASSWORD" > keystore.meta
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+
+      - name: Generate first-run signing key
+        if: env.ANDROID_KEYSTORE_BASE64 == '' && steps.signing-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \
+            -keystore vaani.keystore \
+            -alias vaani \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -dname "CN=Vaani, OU=Vaani, O=Vaani, C=IN"
+          printf 'vaani\n%s\n' "$PASS" > keystore.meta
+          echo "::add-mask::$PASS"
+
+      - name: Validate signing material
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s vaani.keystore
+          test -s keystore.meta
+          test -n "$(sed -n '1p' keystore.meta)"
+          test -n "$(sed -n '2p' keystore.meta)"
+
+      - name: Restore NuGet packages
+        run: dotnet restore Vaani.csproj
+
+      - name: Publish signed ARM64 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEY_ALIAS="$(sed -n '1p' keystore.meta)"
+          KEY_PASS="$(sed -n '2p' keystore.meta)"
+          dotnet publish Vaani.csproj \
+            --configuration Release \
+            --framework net10.0-android \
+            --runtime android-arm64 \
+            --no-restore \
+            -p:AndroidPackageFormat=apk \
+            -p:PublishTrimmed=false \
+            -p:RunAOTCompilation=false \
+            -p:AndroidEnableMarshalMethods=false \
+            -p:PublishReadyToRun=false \
+            -p:DebugSymbols=false \
+            -p:DebugType=none \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$GITHUB_WORKSPACE/vaani.keystore" \
+            -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$KEY_PASS" \
+            -p:AndroidSigningStorePass="$KEY_PASS"
+
+      - name: Prepare build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p publish netlify-site
+          APK_PATH="$(find bin/Release -type f -name '*-Signed.apk' -print -quit)"
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH="$(find bin/Release -type f -name '*.apk' -print -quit)"
+          fi
+          test -n "$APK_PATH"
+          cp "$APK_PATH" publish/vaani.apk
+          cp "$APK_PATH" netlify-site/vaani.apk
+          (cd publish && sha256sum vaani.apk > vaani.apk.sha256)
+          cp publish/vaani.apk.sha256 netlify-site/vaani.apk.sha256
+          APK_SIZE="$(du -h publish/vaani.apk | cut -f1)"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          CHECKSUM="$(awk '{print $1}' publish/vaani.apk.sha256)"
+          cat > netlify-site/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="#1e3a8a">
+            <title>Vaani — Voice Dialer</title>
+            <style>
+              :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #172033; background: #f8fafc; }
+              * { box-sizing: border-box; }
+              body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f8fafc; }
+              .card { width: min(100%, 460px); padding: 32px; border: 1px solid #e2e8f0; border-radius: 20px; background: #fff; box-shadow: 0 12px 36px rgba(15, 23, 42, .08); text-align: center; }
+              .mark { width: 64px; height: 64px; display: grid; place-items: center; margin: 0 auto 18px; border-radius: 18px; background: #1e3a8a; color: white; font-size: 30px; font-weight: 700; }
+              h1 { margin: 0; color: #1e3a8a; font-size: 28px; }
+              p { color: #64748b; line-height: 1.6; }
+              .meta { margin: 20px 0; padding: 14px; border-radius: 12px; background: #f1f5f9; font-size: 14px; }
+              .btn { display: block; margin-top: 20px; padding: 15px 20px; border-radius: 12px; background: #15803d; color: #fff; text-decoration: none; font-weight: 700; }
+              code { display: block; margin-top: 18px; overflow-wrap: anywhere; color: #64748b; font-size: 11px; }
+              .hint { font-size: 13px; }
+            </style>
+          </head>
+          <body>
+            <main class="card">
+              <div class="mark">V</div>
+              <h1>Vaani Voice Dialer</h1>
+              <p>Speak naturally in English or Hindi and find the contact you want to call.</p>
+              <div class="meta">Android ARM64 · Build #${GITHUB_RUN_NUMBER}<br>Commit ${SHORT_SHA} · APK ${APK_SIZE}</div>
+              <a class="btn" href="./vaani.apk" download>Download Vaani for Android</a>
+              <p class="hint">After downloading, allow your browser to install unknown apps when Android asks.</p>
+              <code>SHA-256: ${CHECKSUM}</code>
+            </main>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload immutable build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaani-build-output
+          path: |
+            publish/vaani.apk
+            publish/vaani.apk.sha256
+            netlify-site/index.html
+            netlify-site/vaani.apk
+            netlify-site/vaani.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build summary
+        run: |
+          {
+            echo "## Vaani build completed"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Android target: ARM64"
+            echo "- APK size: $(du -h publish/vaani.apk | cut -f1)"
+            echo "- SHA-256: $(awk '{print $1}' publish/vaani.apk.sha256)"
+            echo "- Artifact: vaani-build-output"
+          } >> "$GITHUB_STEP_SUMMARY"

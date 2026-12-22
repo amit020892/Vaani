@@ -1,0 +1,65 @@
+name: Vaani - GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Vaani build workflow run ID
+        required: true
+        type: string
+      release_tag:
+        description: Optional release tag (defaults to vaani-build-<build_run_id>)
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-release:
+    name: Publish selected build to GitHub Releases
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download selected build artifact (no rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: vaani-build-output
+          path: release-assets
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
+
+      - name: Validate APK and checksum
+        id: release
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          test -s release-assets/publish/vaani.apk
+          test -s release-assets/publish/vaani.apk.sha256
+          (cd release-assets/publish && sha256sum --check vaani.apk.sha256)
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then TAG="vaani-build-$BUILD_RUN_ID"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: Vaani ${{ steps.release.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/publish/vaani.apk
+            release-assets/publish/vaani.apk.sha256
+
+      - name: Release summary
+        run: |
+          {
+            echo "## Vaani release published"
+            echo "- Source build run: \`${{ inputs.build_run_id }}\`"
+            echo "- Tag: \`${{ steps.release.outputs.tag }}\`"
+            echo "- APK was downloaded from the selected build artifact; no rebuild was performed."
+          } >> "$GITHUB_STEP_SUMMARY"

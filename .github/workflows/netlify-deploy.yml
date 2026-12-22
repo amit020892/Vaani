@@ -1,0 +1,70 @@
+name: Vaani - Netlify Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Vaani build workflow run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: vaani-netlify-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy selected build to Netlify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate Netlify configuration
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN" || { echo "::error::Missing NETLIFY_AUTH_TOKEN repository secret."; exit 1; }
+          test -n "$NETLIFY_SITE_ID" || { echo "::error::Missing NETLIFY_SITE_ID repository secret."; exit 1; }
+
+      - name: Download selected build artifact (no rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: vaani-build-output
+          path: netlify-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
+
+      - name: Validate deployment bundle
+        run: |
+          set -euo pipefail
+          test -s netlify-artifact/netlify-site/index.html
+          test -s netlify-artifact/netlify-site/vaani.apk
+          (cd netlify-artifact/netlify-site && sha256sum --check vaani.apk.sha256)
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy to Netlify production
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          npx --yes netlify-cli@latest deploy \
+            --prod \
+            --dir=netlify-artifact/netlify-site \
+            --site="$NETLIFY_SITE_ID" \
+            --auth="$NETLIFY_AUTH_TOKEN"
+
+      - name: Deployment summary
+        run: |
+          {
+            echo "## Vaani deployed to Netlify"
+            echo "- Source build run: \`${{ inputs.build_run_id }}\`"
+            echo "- Deployment used the selected build artifact; no rebuild was performed."
+          } >> "$GITHUB_STEP_SUMMARY"

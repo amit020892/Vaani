@@ -37,7 +37,7 @@ public sealed class AndroidContactSearchService : IContactSearchService
             {
                 ContactsContract.CommonDataKinds.Phone.InterfaceConsts.ContactId,
                 ContactsContract.CommonDataKinds.Phone.InterfaceConsts.DisplayName,
-                ContactsContract.CommonDataKinds.Phone.InterfaceConsts.Number
+                ContactsContract.CommonDataKinds.Phone.Number
             };
 
             using ICursor? cursor = Platform.AppContext.ContentResolver?.Query(
@@ -92,7 +92,7 @@ public sealed class AndroidContactSearchService : IContactSearchService
                 ? new(ContactSearchStatus.NoMatches, people, "No matching contact was found.")
                 : new(ContactSearchStatus.Success, people);
         }
-        catch (OperationCanceledException)
+        catch (System.OperationCanceledException)
         {
             throw;
         }

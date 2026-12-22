@@ -1,6 +1,17 @@
 <Router AppAssembly="@typeof(MauiProgram).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="@routeData" />
+        <ErrorBoundary>
+            <ChildContent>
+                <RouteView RouteData="@routeData" />
+            </ChildContent>
+            <ErrorContent Context="exception">
+                <main class="container py-4" role="alert">
+                    <h3>Vaani could not load this screen</h3>
+                    <p>Please close and reopen the app. If this continues, share the error below.</p>
+                    <pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;">@exception.Message</pre>
+                </main>
+            </ErrorContent>
+        </ErrorBoundary>
     </Found>
     <NotFound>
         <div class="container py-4">

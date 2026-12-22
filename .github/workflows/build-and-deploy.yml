@@ -73,7 +73,6 @@ jobs:
             -p:PublishTrimmed=false \
             -p:AndroidEnableMarshalMethods=true \
             -p:PublishReadyToRun=false \
-            -p:RunAOTCompilation=false \
             -p:DebugSymbols=false \
             -p:DebugType=none \
             -p:AndroidKeyStore=true \

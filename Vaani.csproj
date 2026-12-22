@@ -22,7 +22,6 @@
     <PublishTrimmed>false</PublishTrimmed>
     <AndroidEnableMarshalMethods>true</AndroidEnableMarshalMethods>
     <PublishReadyToRun>false</PublishReadyToRun>
-    <RunAOTCompilation>false</RunAOTCompilation>
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>
   </PropertyGroup>

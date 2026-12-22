@@ -30,7 +30,20 @@ public static class MauiProgram
         builder.Services.AddSingleton<IVoiceCommandParser, BilingualVoiceCommandParser>();
         builder.Services.AddSingleton<IContactSearchService, AndroidContactSearchService>();
         builder.Services.AddSingleton<IDialerService, AndroidDialerService>();
+        builder.Services.AddSingleton<ICrashReportService, CrashReportService>();
         builder.Services.AddSingleton<IForegroundListeningService, AndroidForegroundListeningService>();
+        var crashReporter = new CrashReportService();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+                _ = crashReporter.SaveCrashReportAsync("AppDomain.UnhandledException", ex);
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            _ = crashReporter.SaveCrashReportAsync("TaskScheduler.UnobservedTaskException", args.Exception);
+            args.SetObserved();
+        };
+
         return builder.Build();
     }
 }

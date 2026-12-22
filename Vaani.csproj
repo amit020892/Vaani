@@ -13,13 +13,14 @@
     <ApplicationId>com.amit020892.vaani</ApplicationId>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">29.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net11.0-android'">
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
-    <PublishTrimmed>false</PublishTrimmed>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
     <AndroidEnableMarshalMethods>true</AndroidEnableMarshalMethods>
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugSymbols>false</DebugSymbols>
@@ -30,6 +31,13 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="11.0.0" />
     <PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Vaani" />
+    <TrimmerRootAssembly Include="Microsoft.Maui.Controls" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.Components.WebView.Maui" />
+    <TrimmerRootAssembly Include="CommunityToolkit.Maui" />
   </ItemGroup>
 
   <ItemGroup>

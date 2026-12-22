@@ -25,14 +25,15 @@ public sealed class AndroidForegroundListeningService : IForegroundListeningServ
         }
 
         var context = Platform.AppContext;
+        if (context is null)
+            return;
+
         var intent = new Intent(context, typeof(VoiceListeningForegroundService));
         intent.SetAction(VoiceListeningForegroundService.ActionStart);
         intent.PutExtra(VoiceListeningForegroundService.ExtraStatusText, statusText);
 
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
-            context.StartForegroundService(intent);
-        else
-            context.StartService(intent);
+        // Android 10 (API 29) requires StartForegroundService.
+        context.StartForegroundService(intent);
 #else
         await Task.CompletedTask;
 #endif
@@ -45,6 +46,9 @@ public sealed class AndroidForegroundListeningService : IForegroundListeningServ
             return;
 
         var context = Platform.AppContext;
+        if (context is null)
+            return;
+
         var intent = new Intent(context, typeof(VoiceListeningForegroundService));
         intent.SetAction(VoiceListeningForegroundService.ActionUpdate);
         intent.PutExtra(VoiceListeningForegroundService.ExtraStatusText, statusText);
@@ -56,6 +60,9 @@ public sealed class AndroidForegroundListeningService : IForegroundListeningServ
     {
 #if ANDROID
         var context = Platform.AppContext;
+        if (context is null)
+            return;
+
         var intent = new Intent(context, typeof(VoiceListeningForegroundService));
         intent.SetAction(VoiceListeningForegroundService.ActionStop);
         context.StartService(intent);

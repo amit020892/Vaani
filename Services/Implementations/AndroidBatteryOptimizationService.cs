@@ -1,11 +1,3 @@
-#if ANDROID
-using Android.Content;
-using Android.OS;
-using Android.Provider;
-using Android.Net;
-#endif
-using Microsoft.Maui.ApplicationModel;
-
 namespace Vaani.Services;
 
 public sealed class AndroidBatteryOptimizationService : IBatteryOptimizationService

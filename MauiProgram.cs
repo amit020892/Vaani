@@ -1,7 +1,5 @@
 using CommunityToolkit.Maui;
-using CommunityToolkit.Maui.Media;
 using Microsoft.Extensions.Logging;
-using Vaani.Services;
 
 namespace Vaani;
 

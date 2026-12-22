@@ -1,9 +1,3 @@
-#if ANDROID
-using Android.Database;
-using Android.Provider;
-#endif
-using Vaani.Models;
-
 namespace Vaani.Services;
 
 public sealed class AndroidContactSearchService : IContactSearchService

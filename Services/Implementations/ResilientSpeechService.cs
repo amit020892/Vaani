@@ -1,5 +1,3 @@
-using System.Globalization;
-using CommunityToolkit.Maui.Media;
 
 namespace Vaani.Services;
 

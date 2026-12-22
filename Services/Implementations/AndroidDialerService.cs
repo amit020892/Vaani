@@ -1,10 +1,3 @@
-#if ANDROID
-using Android.Content;
-using Android.Net;
-#endif
-using Microsoft.Maui.ApplicationModel;
-using Microsoft.Maui.ApplicationModel.Communication;
-
 namespace Vaani.Services;
 
 public sealed class AndroidDialerService : IDialerService

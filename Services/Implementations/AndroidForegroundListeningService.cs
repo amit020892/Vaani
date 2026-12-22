@@ -1,10 +1,3 @@
-#if ANDROID
-using Android.Content;
-using Android.OS;
-using Vaani.Platforms.Android;
-#endif
-using Microsoft.Maui.ApplicationModel;
-
 namespace Vaani.Services;
 
 public sealed class AndroidForegroundListeningService : IForegroundListeningService

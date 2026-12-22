@@ -92,7 +92,7 @@ public partial class MainPage : ContentPage
                 {
                     Stroke = Microsoft.Maui.Graphics.Color.FromArgb("#E2E8F0"),
                     StrokeThickness = 1,
-                    StrokeShape = new Microsoft.Maui.Controls.RoundRectangle { CornerRadius = 10 },
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
                     Padding = 14,
                     BackgroundColor = Microsoft.Maui.Graphics.Colors.White,
                     Content = new VerticalStackLayout

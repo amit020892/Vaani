@@ -32,7 +32,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IVoiceCommandParser, BilingualVoiceCommandParser>();
         builder.Services.AddSingleton<IContactSearchService, AndroidContactSearchService>();
         builder.Services.AddSingleton<IDialerService, AndroidDialerService>();
-
+builder.Services.AddSingleton<IForegroundListeningService, AndroidForegroundListeningService>();
         return builder.Build();
     }
 }

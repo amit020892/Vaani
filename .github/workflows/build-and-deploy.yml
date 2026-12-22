@@ -1,9 +1,12 @@
-name: Build Vaani APK & Deploy to Netlify
+name: Build Vaani APK & Deploy
 
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-deploy:
@@ -27,34 +30,61 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Decode Android Keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 --decode > android.keystore
+      - name: Setup Node.js (for Netlify CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Restore or generate cached Android keystore
+        id: keystore
+        uses: actions/cache@v4
+        with:
+          path: |
+            vaani.keystore
+            keystore.meta
+          key: vaani-keystore-v1-${{ github.repository_id }}
+
+      - name: Ensure keystore exists (first-run fallback)
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          PASS="$(openssl rand -hex 16)"
+          keytool -genkeypair -v \
+            -keystore vaani.keystore \
+            -alias "vaani" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -dname "CN=Amit, OU=Vaani, O=Vaani, C=IN"
+          printf 'vaani\n%s\n' "$PASS" > keystore.meta
+          echo "::add-mask::$PASS"
 
       - name: Restore NuGet packages
-        run: dotnet restore
+        run: dotnet restore Vaani.csproj
 
       - name: Publish signed Android APK
-        env:
-          KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
-          dotnet publish -f net9.0-android -c Release \
+          KEY_ALIAS=$(sed -n '1p' keystore.meta)
+          KEY_PASS=$(sed -n '2p' keystore.meta)
+          dotnet publish Vaani.csproj -f net9.0-android -c Release \
             -p:AndroidPackageFormat=apk \
             -p:AndroidKeyStore=true \
-            -p:AndroidSigningKeyStore=android.keystore \
-            -p:AndroidSigningKeyAlias="$KEYSTORE_ALIAS" \
-            -p:AndroidSigningKeyPass="$KEYSTORE_PASS" \
-            -p:AndroidSigningStorePass="$KEYSTORE_PASS"
+            -p:AndroidSigningKeyStore=vaani.keystore \
+            -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$KEY_PASS" \
+            -p:AndroidSigningStorePass="$KEY_PASS"
 
-      - name: Stage Netlify download bundle
+      - name: Stage download bundle
         run: |
           mkdir -p netlify-site
-          APK_PATH=$(find bin/Release/net9.0-android/publish -name "*-Signed.apk" | head -n 1)
+          APK_PATH=$(find bin/Release -name "*-Signed.apk" | head -n 1)
           test -n "$APK_PATH"
           cp "$APK_PATH" netlify-site/vaani.apk
-          cat <<'EOF' > netlify-site/index.html
+          sha256sum netlify-site/vaani.apk > netlify-site/vaani.apk.sha256
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          CHECKSUM=$(cat netlify-site/vaani.apk.sha256)
+          cat <<EOF > netlify-site/index.html
           <!DOCTYPE html>
           <html lang="en">
           <head>
@@ -62,31 +92,53 @@ jobs:
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             <title>Download Vaani APK</title>
             <style>
-              body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f4f6f8; }
-              .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; max-width: 380px; }
+              body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f4f6f8; }
+              .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; max-width: 420px; }
               a.btn { display: inline-block; margin-top: 1rem; padding: 0.9rem 1.5rem; background: #0d6efd; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; }
+              code { font-size: 0.72rem; word-break: break-all; display: block; margin-top: 0.75rem; color: #444; }
             </style>
           </head>
           <body>
             <div class="card">
               <h2>Vaani Voice Dialer</h2>
-              <p>English &amp; Hindi • Build #${{ github.run_number }}</p>
+              <p>English &amp; Hindi &bull; Build #${{ github.run_number }} &bull; Commit ${SHORT_SHA}</p>
               <a class="btn" href="./vaani.apk" download>Download APK</a>
               <p style="font-size: 0.8rem; color: #666; margin-top: 1rem;">
                 When prompted on Android, allow "Install unknown apps" for your browser.
               </p>
+              <code>${CHECKSUM}</code>
             </div>
           </body>
           </html>
           EOF
 
-      - name: Deploy to Netlify
-        uses: nwtgck/actions-netlify@v3.0
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          publish-dir: "./netlify-site"
-          production-deploy: true
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          deploy-message: "Vaani APK build #${{ github.run_number }}"
+          name: vaani-apk-${{ github.run_number }}
+          path: |
+            netlify-site/vaani.apk
+            netlify-site/vaani.apk.sha256
+          retention-days: 14
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Vaani v1.0.${{ github.run_number }}
+          files: |
+            netlify-site/vaani.apk
+            netlify-site/vaani.apk.sha256
+
+      - name: Deploy to Netlify (if NETLIFY_AUTH_TOKEN is set)
+        if: env.NETLIFY_AUTH_TOKEN != ''
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          npm install -g netlify-cli
+          SITE_ID="$NETLIFY_SITE_ID"
+          if [ -z "$SITE_ID" ]; then
+            SITE_ID=$(netlify api createSite --body '{"name":"vaani-apk-amit020892"}' | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+          fi
+          netlify deploy --prod --dir=./netlify-site --site="$SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"

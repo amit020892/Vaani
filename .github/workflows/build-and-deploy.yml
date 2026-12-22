@@ -70,8 +70,8 @@ jobs:
           dotnet publish Vaani.csproj -f net11.0-android -c Release \
             -r android-arm64 \
             -p:AndroidPackageFormat=apk \
-            -p:PublishTrimmed=true \
-            -p:TrimMode=partial \
+            -p:PublishTrimmed=false \
+             \
             -p:AndroidEnableMarshalMethods=true \
             -p:PublishReadyToRun=false \
             -p:DebugSymbols=false \

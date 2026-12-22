@@ -3,7 +3,7 @@ using Vaani.Components.Pages;
 
 namespace Vaani;
 
-public sealed class App : Application
+public sealed class App : Microsoft.Maui.Controls.Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {

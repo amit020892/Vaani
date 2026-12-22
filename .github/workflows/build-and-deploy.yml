@@ -42,7 +42,7 @@ jobs:
           path: |
             vaani.keystore
             keystore.meta
-          key: vaani-keystore-v2-${{ github.repository_id }}
+          key: vaani-keystore-v3-${{ github.repository_id }}
 
       - name: Ensure keystore exists (first-run fallback)
         if: steps.keystore.outputs.cache-hit != 'true'
@@ -63,16 +63,16 @@ jobs:
       - name: Restore NuGet packages
         run: dotnet restore Vaani.csproj
 
-      - name: Publish signed, trimmed arm64 Android APK
+      - name: Publish signed arm64 Android APK
         run: |
           KEY_ALIAS=$(sed -n '1p' keystore.meta)
           KEY_PASS=$(sed -n '2p' keystore.meta)
           dotnet publish Vaani.csproj -f net11.0-android -c Release \
             -r android-arm64 \
             -p:AndroidPackageFormat=apk \
-            -p:PublishTrimmed=true \
-            -p:TrimMode=partial \
+            -p:PublishTrimmed=false \
             -p:AndroidEnableMarshalMethods=true \
+            -p:PublishReadyToRun=false \
             -p:RunAOTCompilation=false \
             -p:DebugSymbols=false \
             -p:DebugType=none \

@@ -109,7 +109,7 @@ public sealed class VoiceListeningForegroundService : Service
         return new NotificationCompat.Builder(this, ChannelId)
             .SetContentTitle("Vaani Voice Dialer")
             .SetContentText(statusText)
-            .SetSmallIcon(global::Android.Resource.Drawable.SymActionCall)
+            .SetSmallIcon(Resource.Mipmap.appicon)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
             .SetPriority(NotificationCompat.PriorityLow)

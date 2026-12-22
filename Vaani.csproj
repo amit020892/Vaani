@@ -16,13 +16,12 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
-  <!-- Release APK size optimization for direct Netlify sideloading -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net11.0-android'">
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
+    <PublishTrimmed>false</PublishTrimmed>
     <AndroidEnableMarshalMethods>true</AndroidEnableMarshalMethods>
+    <PublishReadyToRun>false</PublishReadyToRun>
     <RunAOTCompilation>false</RunAOTCompilation>
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>
@@ -32,6 +31,10 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="11.0.0" />
     <PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <MauiAsset Include="wwwroot\**" LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

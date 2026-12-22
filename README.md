@@ -2,29 +2,31 @@
 
 **Find the right person and number without digging through Contacts.**
 
-Vaani is an Android-first .NET MAUI Blazor Hybrid calling assistant. Type or speak in English or Hindi; Vaani searches device contacts and, when needed and permitted, recent call history; then it guides the user to the correct person and number.
+Vaani is an Android-first .NET MAUI Blazor Hybrid calling assistant. Search device contacts by typing in English or Hindi, choose the correct person and number, then review it in the Android system dialer. Push-to-talk voice input is available as an optional way to enter a request.
 
 [Product vision](docs/product/PRODUCT-VISION.md) · [Architecture](docs/architecture/SOLUTION-ARCHITECTURE.md) · [Search rules](docs/architecture/SEARCH-AND-MATCHING.md) · [Security](docs/security/PRIVACY-SECURITY.md) · [Local setup](docs/development/LOCAL-DEVELOPMENT.md) · [Roadmap](docs/roadmap/ROADMAP.md)
 
 ## Example requests
+- “Rahul” / “राहुल”
 - “Call Rahul” / “राहुल को कॉल करो”
-- “Call the number I used for Priya last time”
-- “पापा को फोन लगाओ”
-- “Show all numbers saved for Amit”
+- “पापा”
+- “Amit Kumar”
 
-If multiple people share a name, Vaani asks which person. If one person has several numbers, Vaani shows a number chooser. **Search results never silently initiate a call.**
+People are grouped by Android contact ID, not display name. Two different people with the same name remain separate choices. Multiple numbers belonging to one contact are shown under that person. **Search never places a call or opens the dialer automatically.** The user selects a number and explicitly chooses “Open dialer”.
 
 ## Product principles
-- Text is always available; speech is optional.
-- Default to Android's dialer, with explicit user confirmation.
-- Local-first: do not upload contacts or call history to a Vaani server.
+- Text search works without microphone permission.
+- Default to Android's system dialer; the user completes the call.
+- Local-first: contacts are read on-device and are not uploaded to a Vaani server.
 - Request permissions just in time and explain why.
 - No always-on microphone or background polling.
-- Distinct no-match, permission-denied, provider-unavailable, and speech-error states.
-- Accessible bilingual UI and battery-aware behavior.
+- Distinct no-match, permission-denied, provider-unavailable, and failure states.
+- Keep the navy/green/light theme.
 
-## Current status
-This repository contains an early MAUI Blazor Hybrid prototype with speech parsing, Android contact/call-log query code, dialer integration, and a basic UI. It is **not yet a complete or production-verified implementation**. Text-first search, stable person grouping, multi-number and duplicate-name selection, typed failure states, bilingual matching, safe dial confirmation, privacy UX, and automated tests remain delivery work. The current single-match flow can initiate dialing and must be changed to an explicit confirmation flow before general use. Call-log access and store-policy eligibility also require review.
+## Current implementation status
+Milestone 1 implementation is in progress on branch `feature/milestone-1-text-contact-search`. It adds a text composer, on-device contact lookup, grouping by stable Android contact ID, multiple-number selection, duplicate-name separation, and an explicit confirmation before opening the system dialer. Voice recognition only supplies an editable transcript; it does not initiate a search or call automatically.
+
+This is an initial implementation and has **not yet been build-verified or device-tested**. Android provider compatibility, permission behavior, Hindi/English matching quality, accessibility, and automated regression tests remain to be validated. Recent call history is not part of this milestone; its permission and Google Play policy eligibility require a separate review.
 
 ## Repository layout
     .github/workflows/       Build, GitHub Release, Netlify

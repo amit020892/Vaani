@@ -10,13 +10,13 @@ The repository is an early prototype. Deliver one milestone at a time and verify
 Exit: no blank screen; startup/navigation/recovery verified.
 
 ## 1 — Text-first contact search
-- [ ] Search composer and keyboard submission.
-- [ ] Contact lookup without microphone permission.
-- [ ] Typed permission/provider outcomes.
-- [ ] Group by stable contact identity.
-- [ ] Multi-number and duplicate-name chooser.
-- [ ] ACTION_DIAL after explicit selection.
-- [ ] Synthetic unit tests.
+- [x] Search composer and keyboard submission.
+- [x] Contact lookup without microphone permission.
+- [x] Typed permission/provider outcomes.
+- [x] Group by stable contact identity.
+- [x] Multi-number and duplicate-name chooser.
+- [x] ACTION_DIAL after explicit selection.
+- [ ] Synthetic unit tests and Android build/device verification.
 Exit: input, grouping, permission, and safe-dial scenarios pass.
 
 ## 2 — Recent call intelligence
@@ -36,7 +36,7 @@ Exit: input, grouping, permission, and safe-dial scenarios pass.
 
 ## 4 — Push-to-talk voice
 - [ ] Accessible microphone/live transcript.
-- [ ] Editable transcript.
+- [x] Editable transcript before search.
 - [ ] Recognizer failure/interruption handling.
 - [ ] Foreground service lifecycle verified.
 - [ ] No microphone use while idle.

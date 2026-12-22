@@ -7,39 +7,114 @@
 @inject IForegroundListeningService ForegroundService
 @implements IDisposable
 
-<div class="container py-3" style="max-width: 500px;">
-    <h3 class="text-center mb-3">Vaani Voice Dialer</h3>
+<div class="container py-3 vaani-shell">
+    <header class="hero-card mb-3">
+        <div class="brand-mark">V</div>
+        <div>
+            <h1>Vaani</h1>
+            <p>Find the right person. Choose the right number.</p>
+        </div>
+    </header>
 
     <BatteryOptimizationBanner />
-
     <LanguageToggle Culture="@selectedCulture" CultureChanged="@(c => selectedCulture = c)" />
 
-    <div class="form-check form-switch mb-3">
-        <input class="form-check-input" type="checkbox" id="autoCallSwitch" @bind="autoCallDirect" />
-        <label class="form-check-label" for="autoCallSwitch">Place call directly (skip dialer screen)</label>
-    </div>
+    <section class="search-card mb-3" aria-label="Contact search">
+        <label for="contactQuery" class="search-label">Who would you like to find?</label>
+        <div class="search-row">
+            <input id="contactQuery" class="search-input" @bind="searchText"
+                   @bind:event="oninput" @onkeydown="HandleSearchKeyDown"
+                   placeholder="Type a name in English or Hindi" />
+            <button class="search-button" @onclick="SearchTextAsync" disabled="@isSearching">
+                @(isSearching ? "Searching…" : "Search")
+            </button>
+        </div>
+        <p class="privacy-hint">Your contacts stay on this device. Text search does not use your microphone.</p>
+    </section>
 
-    <div class="d-grid gap-2 mb-3">
-        <button class="btn @(isListening ? "btn-danger" : "btn-success") btn-lg py-3"
-                disabled="@isStarting"
-                @onclick="ToggleListeningAsync">
-            @(isStarting ? "Starting..." : isListening ? "⏹ Stop Listening" : "🎤 Start Listening")
+    <section class="voice-card mb-3">
+        <div class="voice-copy">
+            <strong>Prefer speaking?</strong>
+            <span>Use push-to-talk when you're ready.</span>
+        </div>
+        <button class="voice-button @(isListening ? "listening" : "")"
+                disabled="@isStarting" @onclick="ToggleListeningAsync">
+            @(isStarting ? "Starting…" : isListening ? "Stop listening" : "🎙 Speak")
         </button>
-    </div>
+    </section>
 
-    <TranscriptCard Status="@statusMessage" Transcript="@recognizedText" Command="@lastCommand" />
-    <MatchResultsList Matches="@matches" OnSelect="DialMatchAsync" />
+    <div class="status-line" role="status">@statusMessage</div>
+
+    @if (!string.IsNullOrWhiteSpace(recognizedText))
+    {
+        <TranscriptCard Status="Voice input" Transcript="@recognizedText" Command="@lastCommand" />
+        <button class="secondary-button mb-3" @onclick="SearchRecognizedTextAsync">Search this transcript</button>
+    }
+
+    @if (people.Count > 0)
+    {
+        <section class="results-section">
+            <div class="section-heading">
+                <h2>Matching people</h2>
+                <span>@people.Count result(s)</span>
+            </div>
+            @foreach (var person in people)
+            {
+                <article class="person-card" @key="person.ContactId">
+                    <div class="person-heading">
+                        <div class="avatar">@GetInitials(person.Name)</div>
+                        <div class="person-name">
+                            <strong>@person.Name</strong>
+                            <span>@person.PhoneNumbers.Count saved number(s)</span>
+                        </div>
+                        @if (selectedContactId == person.ContactId)
+                        {
+                            <span class="selected-pill">Selected</span>
+                        }
+                    </div>
+                    <div class="number-list">
+                        @foreach (var phone in person.PhoneNumbers)
+                        {
+                            <button class="number-option @(IsSelected(person, phone) ? "number-selected" : "")"
+                                    @onclick="() => SelectNumber(person, phone)">
+                                <span><strong>@phone.Number</strong><small>@phone.Label</small></span>
+                                <span>@(IsSelected(person, phone) ? "✓" : "Choose")</span>
+                            </button>
+                        }
+                    </div>
+                </article>
+            }
+        </section>
+    }
+
+    @if (selectedPerson is not null && selectedPhone is not null)
+    {
+        <section class="confirm-card" aria-label="Dial confirmation">
+            <span class="confirm-eyebrow">Ready to open dialer</span>
+            <h2>@selectedPerson.Name</h2>
+            <p>@selectedPhone.Number</p>
+            <div class="confirm-actions">
+                <button class="secondary-button" @onclick="ClearSelection">Cancel</button>
+                <button class="confirm-button" @onclick="ConfirmDialAsync">Open dialer</button>
+            </div>
+            <small>Vaani will open your phone's dialer. You decide whether to place the call.</small>
+        </section>
+    }
 </div>
 
 @code {
     private string selectedCulture = "en-IN";
-    private bool autoCallDirect;
+    private string searchText = "";
+    private string statusMessage = "Ready when you are.";
+    private string recognizedText = "";
+    private bool isSearching;
     private bool isListening;
     private bool isStarting;
-    private string statusMessage = "Ready";
-    private string recognizedText = "";
     private VoiceCommand? lastCommand;
-    private IReadOnlyList<ContactMatch> matches = Array.Empty<ContactMatch>();
+    private IReadOnlyList<ContactPerson> people = Array.Empty<ContactPerson>();
+    private ContactPerson? selectedPerson;
+    private ContactPhoneNumber? selectedPhone;
+    private string? selectedContactId;
     private CancellationTokenSource? cts;
 #if ANDROID
     private Action? notificationStopHandler;
@@ -55,10 +130,102 @@
 #endif
     }
 
-    private Task ToggleListeningAsync()
+    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
-        return isListening ? StopListeningAsync() : StartListeningAsync();
+        if (args.Key == "Enter")
+            await SearchTextAsync();
     }
+
+    private async Task SearchTextAsync()
+    {
+        recognizedText = "";
+        lastCommand = CommandParser.Parse(searchText, selectedCulture);
+        await SearchContactsAsync(lastCommand.NormalizedQuery);
+    }
+
+    private async Task SearchRecognizedTextAsync()
+    {
+        lastCommand = CommandParser.Parse(recognizedText, selectedCulture);
+        await SearchContactsAsync(lastCommand.NormalizedQuery);
+    }
+
+    private async Task SearchContactsAsync(string query)
+    {
+        ClearSelection();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            people = Array.Empty<ContactPerson>();
+            statusMessage = "Enter a name to search.";
+            return;
+        }
+
+        isSearching = true;
+        statusMessage = "Searching contacts on this device…";
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var result = await ContactSearchService.SearchAsync(query);
+            people = result.People;
+            statusMessage = result.Status switch
+            {
+                ContactSearchStatus.Success => $"Found {people.Count} matching person(s). Choose a number to continue.",
+                ContactSearchStatus.NoMatches => result.Message ?? "No matching contact was found.",
+                ContactSearchStatus.PermissionDenied => result.Message ?? "Contacts permission is required for this search.",
+                ContactSearchStatus.ProviderUnavailable => result.Message ?? "Contacts are unavailable on this device.",
+                ContactSearchStatus.InvalidQuery => result.Message ?? "Enter a name to search.",
+                _ => result.Message ?? "Search failed. Please try again."
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            statusMessage = "Search cancelled.";
+        }
+        finally
+        {
+            isSearching = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void SelectNumber(ContactPerson person, ContactPhoneNumber phone)
+    {
+        selectedPerson = person;
+        selectedPhone = phone;
+        selectedContactId = person.ContactId;
+        statusMessage = "Review the selected person and number before opening the dialer.";
+    }
+
+    private bool IsSelected(ContactPerson person, ContactPhoneNumber phone) =>
+        selectedContactId == person.ContactId && selectedPhone?.Number == phone.Number;
+
+    private async Task ConfirmDialAsync()
+    {
+        if (selectedPerson is null || selectedPhone is null)
+            return;
+
+        statusMessage = "Opening the system dialer…";
+        bool opened = await DialerService.DialAsync(selectedPhone.Number, false);
+        statusMessage = opened
+            ? "Dialer opened. Review the number and place the call there."
+            : "Could not open the system dialer on this device.";
+    }
+
+    private void ClearSelection()
+    {
+        selectedPerson = null;
+        selectedPhone = null;
+        selectedContactId = null;
+    }
+
+    private static string GetInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1 ? parts[0][..1].ToUpperInvariant()
+            : string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
+    }
+
+    private Task ToggleListeningAsync() =>
+        isListening ? StopListeningAsync() : StartListeningAsync();
 
     private async Task StartListeningAsync()
     {
@@ -66,39 +233,28 @@
             return;
 
         isStarting = true;
-        statusMessage = "Checking permissions...";
-        matches = Array.Empty<ContactMatch>();
-        recognizedText = "";
-        lastCommand = null;
-
+        statusMessage = "Checking microphone permission…";
         try
         {
-            // Request microphone/contact/call-log permissions before starting the
-            // Android microphone foreground service (required on modern Android).
             if (!await DialerService.EnsurePermissionsAsync())
             {
-                statusMessage = "Required permissions were not granted.";
+                statusMessage = "Microphone permission was not granted. You can still type a search.";
                 return;
             }
 
-            // The toolkit has its own speech permission check in addition to
-            // MAUI's microphone permission. Complete both before starting the
-            // Android microphone foreground service.
             if (!await SpeechToText.RequestPermissions(CancellationToken.None))
             {
-                statusMessage = "Speech recognition permission was not granted.";
+                statusMessage = "Speech recognition permission was not granted. You can still type a search.";
                 return;
             }
 
             cts?.Cancel();
             cts?.Dispose();
             cts = new CancellationTokenSource();
-
             await ForegroundService.StartAsync(
-                selectedCulture == "hi-IN" ? "हिन्दी में सुन रहे हैं..." : "Listening in English...");
-
+                selectedCulture == "hi-IN" ? "हिन्दी में सुन रहे हैं…" : "Listening in English…");
             isListening = true;
-            statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं..." : "Listening...";
+            statusMessage = selectedCulture == "hi-IN" ? "सुन रहे हैं…" : "Listening…";
 
             var result = await ResilientSpeech.ListenWithRetryAsync(
                 selectedCulture,
@@ -129,7 +285,7 @@
         catch (Exception ex)
         {
             isListening = false;
-            statusMessage = $"Unable to start listening: {ex.Message}";
+            statusMessage = $"Unable to start listening: {ex.GetType().Name}";
             ForegroundService.Stop();
         }
         finally
@@ -142,22 +298,13 @@
     private async Task StopListeningAsync(bool stopForeground = true)
     {
         cts?.Cancel();
-        try
-        {
-            await SpeechToText.StopListenAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Stop listening error: {ex.Message}");
-        }
-
+        try { await SpeechToText.StopListenAsync(CancellationToken.None); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Stop listening failed: {ex.GetType().Name}"); }
         isListening = false;
         isStarting = false;
-        statusMessage = "Stopped.";
-
+        statusMessage = "Stopped listening.";
         if (stopForeground)
             ForegroundService.Stop();
-
         await InvokeAsync(StateHasChanged);
     }
 
@@ -168,31 +315,17 @@
             await MainThread.InvokeOnMainThreadAsync(async () =>
             {
                 isListening = false;
-
+                ForegroundService.Stop();
                 if (!args.RecognitionResult.IsSuccessful)
                 {
-                    statusMessage = args.RecognitionResult.Exception?.Message ?? "Speech recognition failed.";
-                    ForegroundService.Stop();
+                    statusMessage = args.RecognitionResult.Exception?.Message ?? "Speech recognition failed. You can type instead.";
                     StateHasChanged();
                     return;
                 }
 
                 recognizedText = args.RecognitionResult.Text;
-                lastCommand = CommandParser.Parse(recognizedText, selectedCulture);
-                matches = await ContactSearchService.SearchAsync(lastCommand);
-
-                if (matches.Count == 1)
-                {
-                    await DialMatchAsync(matches[0]);
-                }
-                else
-                {
-                    statusMessage = matches.Count > 1
-                        ? $"Found {matches.Count} matches."
-                        : "No matching contact or call found.";
-                }
-
-                ForegroundService.Stop();
+                searchText = recognizedText;
+                statusMessage = "Transcript ready. Review it, then search.";
                 StateHasChanged();
             });
         }
@@ -201,19 +334,11 @@
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 isListening = false;
-                statusMessage = $"Voice processing failed: {ex.Message}";
+                statusMessage = $"Voice processing failed: {ex.GetType().Name}";
                 ForegroundService.Stop();
                 StateHasChanged();
             });
         }
-    }
-
-    private async Task DialMatchAsync(ContactMatch match)
-    {
-        statusMessage = $"Dialing {match.Name}...";
-        var started = await DialerService.DialAsync(match.PhoneNumber, autoCallDirect);
-        if (!started)
-            statusMessage = $"Could not start a call to {match.Name}. Check phone permissions or dialer availability.";
     }
 
     public void Dispose()

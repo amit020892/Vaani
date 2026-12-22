@@ -1,7 +1,9 @@
-
 namespace Vaani.Services;
 
 public interface IContactSearchService
 {
-    Task<IReadOnlyList<ContactMatch>> SearchAsync(VoiceCommand command, int maxResults = 10);
+    Task<ContactSearchResult> SearchAsync(
+        string query,
+        int maxResults = 20,
+        CancellationToken cancellationToken = default);
 }

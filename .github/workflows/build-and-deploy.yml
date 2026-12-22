@@ -72,7 +72,7 @@ jobs:
             -p:AndroidPackageFormat=apk \
             -p:PublishTrimmed=false \
              \
-            -p:AndroidEnableMarshalMethods=true \
+            -p:AndroidEnableMarshalMethods=false \
             -p:PublishReadyToRun=false \
             -p:DebugSymbols=false \
             -p:DebugType=none \

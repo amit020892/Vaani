@@ -21,7 +21,7 @@
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <PublishTrimmed>false</PublishTrimmed>
     
-    <AndroidEnableMarshalMethods>true</AndroidEnableMarshalMethods>
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>

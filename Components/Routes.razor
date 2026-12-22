@@ -1,23 +1,34 @@
-<Router AppAssembly="@typeof(MauiProgram).Assembly">
-    <Found Context="routeData">
-        <ErrorBoundary>
-            <ChildContent>
-                <RouteView RouteData="@routeData" />
-            </ChildContent>
-            <ErrorContent Context="exception">
-                <main class="container py-4" role="alert">
-                    <h3>Vaani could not load this screen</h3>
-                    <p>Please close and reopen the app. If this continues, share the error below.</p>
-                    <pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;">@exception.Message</pre>
+<ErrorBoundary>
+    <ChildContent>
+        <Router AppAssembly="@typeof(MauiProgram).Assembly">
+            <Found Context="routeData">
+                <ErrorBoundary>
+                    <ChildContent>
+                        <RouteView RouteData="@routeData" />
+                    </ChildContent>
+                    <ErrorContent Context="exception">
+                        <main class="container py-4" role="alert">
+                            <h3>Vaani could not load this screen</h3>
+                            <p>Please close and reopen the app. If this continues, share the error below.</p>
+                            <pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;">@exception.ToString()</pre>
+                        </main>
+                    </ErrorContent>
+                </ErrorBoundary>
+            </Found>
+            <NotFound>
+                <main class="container py-4">
+                    <h3>Page not found</h3>
+                    <p>The requested Vaani page could not be found.</p>
+                    <a href="/">Return to Vaani</a>
                 </main>
-            </ErrorContent>
-        </ErrorBoundary>
-    </Found>
-    <NotFound>
-        <div class="container py-4">
-            <h3>Page not found</h3>
-            <p>The requested Vaani page could not be found.</p>
-            <a href="/">Return to Vaani</a>
-        </div>
-    </NotFound>
-</Router>
+            </NotFound>
+        </Router>
+    </ChildContent>
+    <ErrorContent Context="exception">
+        <main class="container py-4" role="alert">
+            <h3>Vaani startup error</h3>
+            <p>The app started, but its Blazor interface could not initialize.</p>
+            <pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;">@exception.ToString()</pre>
+        </main>
+    </ErrorContent>
+</ErrorBoundary>

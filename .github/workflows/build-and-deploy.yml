@@ -19,7 +19,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "11.0.x"
+          dotnet-version: "10.0.x"
 
       - name: Install MAUI workloads
         run: dotnet workload install maui-android
@@ -67,7 +67,7 @@ jobs:
         run: |
           KEY_ALIAS=$(sed -n '1p' keystore.meta)
           KEY_PASS=$(sed -n '2p' keystore.meta)
-          dotnet publish Vaani.csproj -f net11.0-android -c Release \
+          dotnet publish Vaani.csproj -f net10.0-android -c Release \
             -r android-arm64 \
             -p:AndroidPackageFormat=apk \
             -p:PublishTrimmed=false \

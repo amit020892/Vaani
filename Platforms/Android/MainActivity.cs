@@ -6,7 +6,7 @@ using Android.Widget;
 namespace Vaani;
 
 [Activity(
-    Theme = "@android:style/Theme.Material.Light.NoActionBar",
+    Theme = "@style/Maui.SplashTheme",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]

@@ -32,3 +32,19 @@
         </main>
     </ErrorContent>
 </ErrorBoundary>
+
+@code {
+    protected override void OnInitialized()
+    {
+        StartupDiagnostics.Log("Routes.OnInitialized.");
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            StartupDiagnostics.Log("Routes first render completed.");
+            StartupDiagnostics.MarkBlazorRendered();
+        }
+    }
+}

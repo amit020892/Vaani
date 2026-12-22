@@ -6,9 +6,38 @@
     x:Class="Vaani.MainPage"
     BackgroundColor="#F8FAFC">
 
-    <BlazorWebView HostPage="wwwroot/index.html">
-        <BlazorWebView.RootComponents>
-            <RootComponent Selector="#app" ComponentType="{x:Type components:Routes}" />
-        </BlazorWebView.RootComponents>
-    </BlazorWebView>
+    <Grid BackgroundColor="#F8FAFC">
+        <BlazorWebView
+            x:Name="VaaniBlazorWebView"
+            HostPage="wwwroot/index.html">
+            <BlazorWebView.RootComponents>
+                <RootComponent Selector="#app" ComponentType="{x:Type components:Routes}" />
+            </BlazorWebView.RootComponents>
+        </BlazorWebView>
+
+        <!-- Native fallback stays visible until the root Blazor component renders. -->
+        <Grid
+            x:Name="StartupOverlay"
+            BackgroundColor="#F8FAFC"
+            InputTransparent="True">
+            <VerticalStackLayout
+                Padding="24"
+                Spacing="12"
+                HorizontalOptions="Center"
+                VerticalOptions="Center">
+                <Label
+                    Text="Vaani is starting..."
+                    FontSize="22"
+                    FontAttributes="Bold"
+                    TextColor="#1E3A8A"
+                    HorizontalTextAlignment="Center" />
+                <Label
+                    x:Name="StartupDetail"
+                    Text="Creating the MAUI page..."
+                    FontSize="14"
+                    TextColor="#334155"
+                    HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
 </ContentPage>

@@ -9,6 +9,8 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        StartupDiagnostics.Log("MauiProgram.CreateMauiApp started.");
+
         var builder = MauiApp.CreateBuilder();
 
         builder
@@ -16,6 +18,10 @@ public static class MauiProgram
             .UseMauiCommunityToolkit();
 
         builder.Services.AddMauiBlazorWebView();
+
+        // Keep BlazorWebView diagnostics available in Release Android logcat.
+        builder.Logging.AddDebug();
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Components.WebView", LogLevel.Trace);
 
         // Register the CommunityToolkit speech implementation and app services.
         builder.Services.AddSingleton<ISpeechToText>(SpeechToText.Default);
@@ -30,10 +36,11 @@ public static class MauiProgram
         builder.Services.AddSingleton<ResilientSpeechService>();
 
 #if DEBUG
-        builder.Logging.AddDebug();
         builder.Services.AddBlazorWebViewDeveloperTools();
 #endif
 
-        return builder.Build();
+        var app = builder.Build();
+        StartupDiagnostics.Log("MauiProgram.CreateMauiApp completed.");
+        return app;
     }
 }

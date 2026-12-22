@@ -7,50 +7,126 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
-
-        StartupDiagnostics.BlazorRendered += OnBlazorRendered;
-
-        VaaniBlazorWebView.HandlerChanged += (_, _) =>
-            SetStartupStatus("MAUI created the BlazorWebView handler.");
-
-        VaaniBlazorWebView.Loaded += (_, _) =>
-            SetStartupStatus("BlazorWebView was added to the native visual tree.");
-
-        VaaniBlazorWebView.BlazorWebViewInitializing += (_, _) =>
-            SetStartupStatus("Native WebView initialization started.");
-
-        VaaniBlazorWebView.BlazorWebViewInitialized += (_, args) =>
-            SetStartupStatus(
-                $"Native WebView initialized ({args.WebView?.GetType().FullName ?? "unknown type"}). Waiting for Blazor.");
-
-        SetStartupStatus(
-            $"MainPage constructed. HostPage={VaaniBlazorWebView.HostPage}; content={Content?.GetType().FullName ?? "null"}.");
     }
 
-    protected override void OnAppearing()
+    private async void SearchButton_Clicked(object? sender, EventArgs e)
     {
-        base.OnAppearing();
-        StartupDiagnostics.Log("MainPage.OnAppearing.");
-    }
+        string query = SearchEntry.Text?.Trim() ?? string.Empty;
+        ResultsPanel.Children.Clear();
 
-    protected override void OnDisappearing()
-    {
-        StartupDiagnostics.Log("MainPage.OnDisappearing.");
-        base.OnDisappearing();
-    }
-
-    private void OnBlazorRendered()
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
+        if (string.IsNullOrWhiteSpace(query))
         {
-            StartupOverlay.IsVisible = false;
-            StartupDiagnostics.Log("Blazor root component completed its first render.");
-        });
-    }
+            StatusLabel.Text = "Please enter a contact name or phone number.";
+            return;
+        }
 
-    private void SetStartupStatus(string message)
-    {
-        MainThread.BeginInvokeOnMainThread(() => StartupDetail.Text = message);
-        StartupDiagnostics.Log(message);
+        try
+        {
+            StatusLabel.Text = "Requesting contacts access…";
+            bool granted = await Permissions.RequestAsync<Permissions.ContactsRead>();
+            if (!granted)
+            {
+                StatusLabel.Text = "Contacts permission was not granted. You can try again.";
+                return;
+            }
+
+#if ANDROID
+            StatusLabel.Text = "Searching contacts…";
+            var uri = Android.Provider.ContactsContract.CommonDataKinds.Phone.ContentUri;
+            if (uri is null)
+            {
+                StatusLabel.Text = "The Android contacts provider is unavailable.";
+                return;
+            }
+
+            string[] projection =
+            {
+                Android.Provider.ContactsContract.CommonDataKinds.Phone.InterfaceConsts.ContactId,
+                Android.Provider.ContactsContract.CommonDataKinds.Phone.InterfaceConsts.DisplayName,
+                Android.Provider.ContactsContract.CommonDataKinds.Phone.Number
+            };
+
+            using var cursor = Platform.AppContext.ContentResolver?.Query(
+                uri,
+                projection,
+                null,
+                null,
+                $"{Android.Provider.ContactsContract.CommonDataKinds.Phone.InterfaceConsts.DisplayName} ASC");
+
+            if (cursor is null)
+            {
+                StatusLabel.Text = "Android could not open the contacts provider.";
+                return;
+            }
+
+            int nameIndex = cursor.GetColumnIndex(projection[1]);
+            int numberIndex = cursor.GetColumnIndex(projection[2]);
+            var matches = new List<(string Name, string Number)>();
+            string digitsQuery = new(query.Where(char.IsDigit).ToArray());
+
+            while (cursor.MoveToNext() && matches.Count < 30)
+            {
+                string name = nameIndex >= 0 ? cursor.GetString(nameIndex) ?? string.Empty : string.Empty;
+                string number = numberIndex >= 0 ? cursor.GetString(numberIndex) ?? string.Empty : string.Empty;
+
+                bool nameMatches = name.Contains(query, StringComparison.OrdinalIgnoreCase);
+                bool numberMatches = digitsQuery.Length > 0 &&
+                    new string(number.Where(char.IsDigit).ToArray()).Contains(digitsQuery, StringComparison.Ordinal);
+
+                if ((nameMatches || numberMatches) &&
+                    !matches.Any(x => x.Name == name && x.Number == number))
+                {
+                    matches.Add((name, number));
+                }
+            }
+
+            if (matches.Count == 0)
+            {
+                StatusLabel.Text = "No matching contacts found.";
+                return;
+            }
+
+            foreach (var match in matches)
+            {
+                ResultsPanel.Children.Add(new Border
+                {
+                    Stroke = Color.FromArgb("#E2E8F0"),
+                    StrokeThickness = 1,
+                    StrokeShape = new Microsoft.Maui.Controls.RoundRectangle { CornerRadius = 10 },
+                    Padding = 14,
+                    BackgroundColor = Colors.White,
+                    Content = new VerticalStackLayout
+                    {
+                        Spacing = 4,
+                        Children =
+                        {
+                            new Label
+                            {
+                                Text = match.Name,
+                                FontAttributes = FontAttributes.Bold,
+                                FontSize = 16,
+                                TextColor = Color.FromArgb("#0F172A")
+                            },
+                            new Label
+                            {
+                                Text = match.Number,
+                                FontSize = 14,
+                                TextColor = Color.FromArgb("#475569")
+                            }
+                        }
+                    }
+                });
+            }
+
+            StatusLabel.Text = $"Found {matches.Count} matching contact number(s).";
+#else
+            await Task.CompletedTask;
+            StatusLabel.Text = "Contact search is currently available on Android.";
+#endif
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"Contact search failed: {ex.GetType().Name}. Please try again.";
+        }
     }
 }

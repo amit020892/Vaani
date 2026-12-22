@@ -33,7 +33,7 @@ jobs:
       - name: Setup Node.js (for Netlify CLI)
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Restore or generate cached Android keystore
         id: keystore
@@ -42,7 +42,7 @@ jobs:
           path: |
             vaani.keystore
             keystore.meta
-          key: vaani-keystore-v1-${{ github.repository_id }}
+          key: vaani-keystore-v2-${{ github.repository_id }}
 
       - name: Ensure keystore exists (first-run fallback)
         if: steps.keystore.outputs.cache-hit != 'true'
@@ -63,24 +63,33 @@ jobs:
       - name: Restore NuGet packages
         run: dotnet restore Vaani.csproj
 
-      - name: Publish signed Android APK
+      - name: Publish signed, trimmed arm64 Android APK
         run: |
           KEY_ALIAS=$(sed -n '1p' keystore.meta)
           KEY_PASS=$(sed -n '2p' keystore.meta)
           dotnet publish Vaani.csproj -f net11.0-android -c Release \
+            -r android-arm64 \
             -p:AndroidPackageFormat=apk \
+            -p:PublishTrimmed=true \
+            -p:TrimMode=partial \
+            -p:AndroidEnableMarshalMethods=true \
+            -p:RunAOTCompilation=false \
+            -p:DebugSymbols=false \
+            -p:DebugType=none \
             -p:AndroidKeyStore=true \
             -p:AndroidSigningKeyStore=vaani.keystore \
             -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
             -p:AndroidSigningKeyPass="$KEY_PASS" \
             -p:AndroidSigningStorePass="$KEY_PASS"
 
-      - name: Stage download bundle
+      - name: Stage Netlify download bundle
         run: |
           mkdir -p netlify-site
           APK_PATH=$(find bin/Release -name "*-Signed.apk" | head -n 1)
           test -n "$APK_PATH"
           cp "$APK_PATH" netlify-site/vaani.apk
+          APK_SIZE=$(du -h netlify-site/vaani.apk | cut -f1)
+          echo "Final APK size: $APK_SIZE"
           sha256sum netlify-site/vaani.apk > netlify-site/vaani.apk.sha256
           SHORT_SHA="${GITHUB_SHA:0:7}"
           CHECKSUM=$(cat netlify-site/vaani.apk.sha256)
@@ -102,6 +111,7 @@ jobs:
             <div class="card">
               <h2>Vaani Voice Dialer</h2>
               <p>English &amp; Hindi &bull; Build #${{ github.run_number }} &bull; Commit ${SHORT_SHA}</p>
+              <p>ARM64 APK &bull; Size: ${APK_SIZE}</p>
               <a class="btn" href="./vaani.apk" download>Download APK</a>
               <p style="font-size: 0.8rem; color: #666; margin-top: 1rem;">
                 When prompted on Android, allow "Install unknown apps" for your browser.
@@ -136,9 +146,24 @@ jobs:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         run: |
+          set -euo pipefail
           npm install -g netlify-cli
+
           SITE_ID="$NETLIFY_SITE_ID"
           if [ -z "$SITE_ID" ]; then
-            SITE_ID=$(netlify api createSite --body '{"name":"vaani-apk-amit020892"}' | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+            SITE_NAME="vaani-apk-amit020892-${{ github.run_number }}"
+            RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://api.netlify.com/api/v1/sites" \
+              -H "Authorization: Bearer ${NETLIFY_AUTH_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"name\":\"${SITE_NAME}\"}")
+            CODE=$(echo "$RESP" | tail -n1)
+            BODY=$(echo "$RESP" | sed '$d')
+            if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
+              echo "Failed to create Netlify site (HTTP $CODE): $BODY"
+              exit 1
+            fi
+            SITE_ID=$(echo "$BODY" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+            echo "Created Netlify site ID: $SITE_ID"
           fi
+
           netlify deploy --prod --dir=./netlify-site --site="$SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"

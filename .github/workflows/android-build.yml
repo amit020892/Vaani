@@ -88,7 +88,7 @@ jobs:
           test -n "$(sed -n '2p' keystore.meta)"
 
       - name: Restore NuGet packages
-        run: dotnet restore Vaani.csproj
+        run: dotnet restore Vaani.csproj --runtime android-arm64
 
       - name: Publish signed ARM64 APK
         shell: bash

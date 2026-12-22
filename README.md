@@ -1,71 +1,64 @@
 # Vaani
 
-Vaani is a .NET MAUI Blazor Hybrid Android voice dialer. It is designed to recognize spoken requests in English (`en-IN`) and Hindi (`hi-IN`), search Android contacts and recent call history, and open the dialer or place a direct call when the user enables that option.
+**Find the right person and number without digging through Contacts.**
 
-## Repository structure
+Vaani is an Android-first .NET MAUI Blazor Hybrid calling assistant. Type or speak in English or Hindi; Vaani searches device contacts and, when needed and permitted, recent call history; then it guides the user to the correct person and number.
 
-```text
-.
-├── .github/
-│   └── workflows/             # Build, GitHub Release, and Netlify pipelines
-├── docs/                      # Project and troubleshooting documentation
-├── src/
-│   └── Vaani/                 # MAUI Blazor Hybrid application
-│       ├── Components/        # Blazor routes, pages, and UI components
-│       ├── Models/            # Application models
-│       ├── Platforms/Android/ # Android-specific entry point and manifest
-│       ├── Resources/         # MAUI application resources and icons
-│       ├── Services/
-│       │   ├── Contracts/     # Service interfaces
-│       │   └── Implementations/
-│       ├── wwwroot/           # Local Blazor HTML and CSS assets
-│       ├── App.cs
-│       ├── MainPage.xaml
-│       ├── MauiProgram.cs
-│       └── Vaani.csproj
-└── tools/
-    └── android/               # Android diagnostic and icon helper scripts
-```
+[Product vision](docs/product/PRODUCT-VISION.md) · [Architecture](docs/architecture/SOLUTION-ARCHITECTURE.md) · [Search rules](docs/architecture/SEARCH-AND-MATCHING.md) · [Security](docs/security/PRIVACY-SECURITY.md) · [Local setup](docs/development/LOCAL-DEVELOPMENT.md) · [Roadmap](docs/roadmap/ROADMAP.md)
 
-## Application startup
+## Example requests
+- “Call Rahul” / “राहुल को कॉल करो”
+- “Call the number I used for Priya last time”
+- “पापा को फोन लगाओ”
+- “Show all numbers saved for Amit”
 
-1. `App` creates `MainPage`.
-2. `MainPage.xaml` hosts the Blazor WebView.
-3. The WebView loads `wwwroot/index.html`.
-4. `Components/Routes.razor` routes the root URL to `Components/Pages/Home.razor`.
-5. `MauiProgram` registers the speech toolkit and application services through dependency injection.
+If multiple people share a name, Vaani asks which person. If one person has several numbers, Vaani shows a number chooser. **Search results never silently initiate a call.**
 
-## Build the Android APK
+## Product principles
+- Text is always available; speech is optional.
+- Default to Android's dialer, with explicit user confirmation.
+- Local-first: do not upload contacts or call history to a Vaani server.
+- Request permissions just in time and explain why.
+- No always-on microphone or background polling.
+- Distinct no-match, permission-denied, provider-unavailable, and speech-error states.
+- Accessible bilingual UI and battery-aware behavior.
 
-Prerequisites:
+## Current status
+This repository contains an early MAUI Blazor Hybrid prototype with speech parsing, Android contact/call-log query code, dialer integration, and a basic UI. It is **not yet a complete or production-verified implementation**. Text-first search, stable person grouping, multi-number and duplicate-name selection, typed failure states, bilingual matching, safe dial confirmation, privacy UX, and automated tests remain delivery work. The current single-match flow can initiate dialing and must be changed to an explicit confirmation flow before general use. Call-log access and store-policy eligibility also require review.
 
-- .NET 10 SDK
-- MAUI Android workload
-- JDK 17
-- Android SDK components required by the installed .NET workload
+## Repository layout
+    .github/workflows/       Build, GitHub Release, Netlify
+    docs/                    Product, architecture, security, quality, setup
+    src/Vaani/               MAUI Blazor Hybrid application
+    tools/android/           Local build/run and diagnostics
 
-From the repository root:
+## Run locally (Windows PowerShell)
+    Set-ExecutionPolicy -Scope Process Bypass
+    .\tools\android\run-local.ps1 -Action Check
+    .\tools\android\run-local.ps1 -Action Build
+    .\tools\android\run-local.ps1 -Action Publish
 
-```bash
-dotnet workload install maui-android
-dotnet restore src/Vaani/Vaani.csproj
-dotnet publish src/Vaani/Vaani.csproj -f net10.0-android -c Release -r android-arm64 -p:AndroidPackageFormat=apk
-```
+Build and publish do not require ADB. Optional device deployment requires ADB:
+    .\tools\android\run-local.ps1 -Action Deploy
 
-The GitHub Actions build workflow publishes an ARM64 APK as the `vaani-build-output` artifact. The release and Netlify workflows consume a selected successful build artifact and do not rebuild the application.
+## Manual build
+    dotnet workload install maui-android
+    dotnet restore .\src\Vaani\Vaani.csproj
+    dotnet build .\src\Vaani\Vaani.csproj -f net10.0-android -c Debug
+    dotnet publish .\src\Vaani\Vaani.csproj -f net10.0-android -c Release -r android-arm64 -p:AndroidPackageFormat=apk
 
-Configure `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` as repository secrets before running the Netlify deployment workflow.
+## Documentation
+| Document | Purpose |
+|---|---|
+| [Product vision](docs/product/PRODUCT-VISION.md) | User journey, examples, UX rules |
+| [Architecture](docs/architecture/SOLUTION-ARCHITECTURE.md) | Reusable layers and service boundaries |
+| [Search and matching](docs/architecture/SEARCH-AND-MATCHING.md) | Intent, Hindi/English normalization, ambiguity |
+| [Security and privacy](docs/security/PRIVACY-SECURITY.md) | Permissions, data minimization, safe dialing |
+| [Acceptance scenarios](docs/quality/SCENARIOS-AND-ACCEPTANCE.md) | Real-world edge cases |
+| [Test strategy](docs/quality/TEST-STRATEGY.md) | Unit, Android, UI, release checks |
+| [Local development](docs/development/LOCAL-DEVELOPMENT.md) | Windows setup and PowerShell helper |
+| [Roadmap](docs/roadmap/ROADMAP.md) | Milestones and exit criteria |
 
-## Android permissions
+Android Build runs on pushes to main. Release and Netlify workflows consume a selected successful build artifact. Netlify requires NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID. Never commit keystores, credentials, APKs, real contacts, call logs, or personal device dumps.
 
-Vaani requests runtime access to the microphone, contacts, and call history. Direct calling additionally requests the Android `CALL_PHONE` permission when the user enables direct-call mode. Android notification and microphone foreground-service permissions are declared for the listening notification.
-
-Grant only the permissions needed for the features you use. Android may restrict microphone foreground services when an app is not visible or when device-specific battery management is enabled.
-
-## Troubleshooting
-
-Android diagnostic scripts and instructions are in `tools/android/`. Additional project notes are in `docs/`.
-
-## Theme
-
-The app retains its existing navy, green, and light-background visual theme.
+See [LICENSE](LICENSE).

@@ -142,30 +142,30 @@ jobs:
             netlify-site/vaani.apk
             netlify-site/vaani.apk.sha256
 
-      - name: Deploy to Netlify (if NETLIFY_AUTH_TOKEN is set)
-        if: env.NETLIFY_AUTH_TOKEN != ''
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: |
-          set -euo pipefail
-          npm install -g netlify-cli
+      # - name: Deploy to Netlify (if NETLIFY_AUTH_TOKEN is set)
+      #   if: env.NETLIFY_AUTH_TOKEN != ''
+      #   env:
+      #     NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      #     NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      #   run: |
+      #     set -euo pipefail
+      #     npm install -g netlify-cli
 
-          SITE_ID="$NETLIFY_SITE_ID"
-          if [ -z "$SITE_ID" ]; then
-            SITE_NAME="vaani-apk-amit020892-${{ github.run_number }}"
-            RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://api.netlify.com/api/v1/sites" \
-              -H "Authorization: Bearer ${NETLIFY_AUTH_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"name\":\"${SITE_NAME}\"}")
-            CODE=$(echo "$RESP" | tail -n1)
-            BODY=$(echo "$RESP" | sed '$d')
-            if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
-              echo "Failed to create Netlify site (HTTP $CODE): $BODY"
-              exit 1
-            fi
-            SITE_ID=$(echo "$BODY" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
-            echo "Created Netlify site ID: $SITE_ID"
-          fi
+      #     SITE_ID="$NETLIFY_SITE_ID"
+      #     if [ -z "$SITE_ID" ]; then
+      #       SITE_NAME="vaani-apk-amit020892-${{ github.run_number }}"
+      #       RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://api.netlify.com/api/v1/sites" \
+      #         -H "Authorization: Bearer ${NETLIFY_AUTH_TOKEN}" \
+      #         -H "Content-Type: application/json" \
+      #         -d "{\"name\":\"${SITE_NAME}\"}")
+      #       CODE=$(echo "$RESP" | tail -n1)
+      #       BODY=$(echo "$RESP" | sed '$d')
+      #       if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
+      #         echo "Failed to create Netlify site (HTTP $CODE): $BODY"
+      #         exit 1
+      #       fi
+      #       SITE_ID=$(echo "$BODY" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+      #       echo "Created Netlify site ID: $SITE_ID"
+      #     fi
 
-          netlify deploy --prod --dir=./netlify-site --site="$SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
+      #     netlify deploy --prod --dir=./netlify-site --site="$SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
